@@ -85,7 +85,7 @@ namespace Room
         {
             target.CurrentDeployment = deployment;
 
-            new RaiseEventData<CardDeployment>(UserType.Player, deployment).RaiseDuelEvent(DuelEventCode.SetCardDepolyment);
+            new RaiseEventData<CardDeployment>(OpponentController.Instance.SelfUserType, deployment).RaiseDuelEvent(DuelEventCode.SetCardDepolyment);
             //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetCardDepolyment,
             //    JsonUtility.ToJson(new RaiseEventData(UserType.Player, (int)deployment)),
             //    RaiseEventOptions.Default,

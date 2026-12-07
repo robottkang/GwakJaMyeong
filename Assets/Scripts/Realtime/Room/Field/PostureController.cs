@@ -1,6 +1,5 @@
 using Card;
 using Card.Posture;
-using Room.Opponent;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;

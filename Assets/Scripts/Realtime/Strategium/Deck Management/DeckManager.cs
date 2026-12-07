@@ -7,7 +7,7 @@ using Cysharp.Threading.Tasks;
 using TMPro;
 using Card;
 
-namespace DeckBuilding
+namespace Strategium
 {
     public class DeckManager : MonoBehaviour
     {

@@ -29,6 +29,25 @@ namespace Room
             {
                 SceneManager.LoadScene("Deck Building");
             }
+
+            // Assign player's UserType
+            HashSet<UserType> assignedUserTypes = new();
+            foreach (Player player in PhotonNetwork.PlayerList)
+            {
+                player.CustomProperties.TryGetValue(nameof(UserType), out object userTypeObject);
+
+                assignedUserTypes.Add((UserType)userTypeObject);
+            }
+
+            foreach (UserType userTypeCanUse in new UserType[] { UserType.Player1, UserType.Player2 })
+            {
+                if (!assignedUserTypes.Contains(userTypeCanUse))
+                {
+                    PlayerController.Instance.SetUserType(userTypeCanUse);
+                    OpponentController.Instance.SetUserType(userTypeCanUse.GetOpponent());
+                    break;
+                }
+            }
         }
 
         public void LeaveRoom()
@@ -49,7 +68,7 @@ namespace Room
 
         public override void OnPlayerLeftRoom(Player otherPlayer)
         {
-            if (PhaseManager.CurrentPhase != Phase.BeforeStart)
+            if (PhaseManager.CurrentPhase != Phase.PreGame)
             {
                 LeaveRoom();
             }

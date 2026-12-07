@@ -1,12 +1,10 @@
 using Card;
 using Card.Posture;
 using Cysharp.Threading.Tasks;
-using Room.Opponent;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using static Card.CardData;
 using EasyButton = EasyButtons.ButtonAttribute;
 
 namespace Room.Diagnostics
@@ -14,12 +12,12 @@ namespace Room.Diagnostics
     public class RoomDebugController : MonoBehaviour
     {
         [Header("- ChangePhase")]
-        [SerializeField] private Phase targetPhase = Phase.BeforeStart;
+        [SerializeField] private Phase targetPhase = Phase.PreGame;
         [Header("- SetMyDeck")]
         [SerializeField] private bool shuffleMyDeck = true;
         [SerializeField] private List<CardData> myDeck = new();
         [Header("- SetActionToken")]
-        [SerializeField] private UserType targetActionToken = UserType.Player;
+        [SerializeField] private UserType targetActionToken = UserType.None;
         [Header("- ChangeOpponentPosture")]
         [SerializeField] private PostureType opponentPosture = PostureType.None;
         [Header("- SetOpponentStrategyPlans")]
@@ -89,7 +87,7 @@ namespace Room.Diagnostics
         private void ChangeOpponentPosture()
         {
             var eventData = new ExitGames.Client.Photon.EventData() { Code = (byte)DuelEventCode.SendPosture };
-            eventData.Parameters[Photon.Realtime.ParameterCode.Data] = JsonUtility.ToJson(new RaiseEventData<PostureType>(UserType.Player, opponentPosture));
+            eventData.Parameters[Photon.Realtime.ParameterCode.Data] = JsonUtility.ToJson(new RaiseEventData<PostureType>(OpponentController.Instance.SelfUserType, opponentPosture));
 
             (FindObjectOfType<OpponentController>().PostureCtrl as OpponentPostureController).OnEvent(eventData);
         }
@@ -103,7 +101,7 @@ namespace Room.Diagnostics
             };
 
             var eventData = new ExitGames.Client.Photon.EventData() { Code = (byte)DuelEventCode.SendCardData };
-            eventData.Parameters[Photon.Realtime.ParameterCode.Data] = JsonUtility.ToJson(new RaiseEventData<List<CardData.CardCode>>(UserType.Opponent, cardCodes));
+            eventData.Parameters[Photon.Realtime.ParameterCode.Data] = JsonUtility.ToJson(new RaiseEventData<List<CardData.CardCode>>(OpponentController.Instance.SelfUserType, cardCodes));
             eventData.Parameters[Photon.Realtime.ParameterCode.ActorNr] = 1;
 
             FindObjectOfType<OpponentController>().OnEvent(eventData);

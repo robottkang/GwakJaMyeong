@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 
 namespace UI
 {
@@ -13,6 +14,19 @@ namespace UI
         private List<IInfoDisplay> infoDisplays = new();
         private bool isDisplaying = false;
         private IInfoDisplay displayingPanel;
+
+        protected override void Awake()
+        {
+            base.Awake();
+
+            SceneManager.activeSceneChanged += (Scene _, Scene _) =>
+            {
+                foreach (var infoDisplay in infoDisplays)
+                {
+                    infoDisplay.SetActiveDisplay(false);
+                }
+            };
+        }
 
         private void Start()
         {

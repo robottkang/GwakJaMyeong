@@ -43,10 +43,10 @@ namespace Card
             StrategyPlan strategyPlan;
             if (hitInfo.collider != null && (strategyPlan = hitInfo.collider.GetComponentInParent<StrategyPlan>()).PlacedPlanCardOnTop == null)
             {
-                GameObject planCard = ObjectPool.GetObject("Card Pool");
-                planCard.GetComponent<PlanCard>().Initialize(CardData, PlayerController.Instance);
-                planCard.GetComponent<PlanCard>().CanMove = true;
-                strategyPlan.PlaceCard(planCard);
+                PlanCard planCard = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
+                planCard.Initialize(CardData, PlayerController.Instance);
+                planCard.CanMove = true;
+                strategyPlan.PlaceCard(planCard.gameObject);
                 ObjectPool.ReturnObject("Hand Pool", gameObject);
             }
             else

@@ -23,22 +23,34 @@ namespace Room.UI
 
         private void Awake()
         {
-            PhaseEventBus.Subscribe(Phase.Launch, () => DisappearButton(cts.Token).Forget());
+            PhaseEventBus.Subscribe(Phase.Opening, () => DisappearButton(cts.Token).Forget());
         }
 
         private void Start()
         {
             try
             {
-                if (PhotonNetwork.CurrentRoom.PlayerCount == PhotonNetwork.CurrentRoom.MaxPlayers)
+                switch (GameManager.Instance.PlayMode)
                 {
-                    readyButtonText.text = "Ready";
-                    readyButton.interactable = true;
-                }
-                else
-                {
-                    readyButtonText.text = "Wait Player";
-                    readyButton.interactable = false;
+                    case PlayMode.Solo:
+                        readyButtonText.text = "Play";
+                        readyButton.interactable = true;
+                        break;
+                    case PlayMode.Multi:
+                        if (PhotonNetwork.CurrentRoom.PlayerCount == PhotonNetwork.CurrentRoom.MaxPlayers)
+                        {
+                            readyButtonText.text = "Ready";
+                            readyButton.interactable = true;
+                        }
+                        else
+                        {
+                            readyButtonText.text = "Wait Player";
+                            readyButton.interactable = false;
+                        }
+                        break;
+                    default:
+                        break;
+
                 }
             }
             catch (Exception) when (GameManager.Instance.EnabledDebug)
@@ -46,9 +58,7 @@ namespace Room.UI
                 readyButton.interactable = true;
                 readyButtonText.text = "Ready(Debug)";
             }
-            catch
-            {
-            }
+            catch { }
         }
 
         private void OnDestroy()
@@ -61,23 +71,33 @@ namespace Room.UI
         {
             try
             {
-                readyButton.interactable = false;
-
-                RoomManager.IsReadyToPlay ^= true;
-                bool failedToSend = !new RaiseEventData<bool>(UserType.Opponent, true).RaiseDuelEvent(DuelEventCode.Ready);
-                    //!PhotonNetwork.RaiseEvent((byte)DuelEventCode.Ready,
-                    //true,
-                    //RaiseEventOptions.Default,
-                    //SendOptions.SendReliable);
-                if (failedToSend)
-                    throw new Exception("Failed to send ready event");
-
-                UniTask.Void(async (token) =>
+                switch (GameManager.Instance.PlayMode)
                 {
-                    await UniTask.WaitUntil(() => !RoomManager.IsReadyToPlay, cancellationToken: token);
+                    case PlayMode.Solo:
+                        PhaseManager.ChangeNextPhase();
+                        break;
+                    case PlayMode.Multi:
+                        readyButton.interactable = false;
 
-                    PhaseManager.ChangeNextPhase();
-                }, cts.Token);
+                        RoomManager.IsReadyToPlay ^= true;
+                        bool failedToSend = !new RaiseEventData<bool>(UserType.Player2, true).RaiseDuelEvent(DuelEventCode.Ready);
+                        //!PhotonNetwork.RaiseEvent((byte)DuelEventCode.Ready,
+                        //true,
+                        //RaiseEventOptions.Default,
+                        //SendOptions.SendReliable);
+                        if (failedToSend)
+                            throw new Exception("Failed to send ready event");
+
+                        UniTask.Void(async (token) =>
+                        {
+                            await UniTask.WaitUntil(() => !RoomManager.IsReadyToPlay, cancellationToken: token);
+
+                            PhaseManager.ChangeNextPhase();
+                        }, cts.Token);
+                        break;
+                    default:
+                        break;
+                }
             }
             catch (Exception) when (GameManager.Instance.EnabledDebug)
             {
@@ -107,7 +127,7 @@ namespace Room.UI
 
         public override void OnPlayerLeftRoom(Player otherPlayer)
         {
-            if (PhaseManager.CurrentPhase == Phase.BeforeStart)
+            if (PhaseManager.CurrentPhase == Phase.PreGame)
             {
                 readyButton.interactable = false;
                 readyButtonText.text = "Wait Player";
@@ -116,7 +136,7 @@ namespace Room.UI
 
         public void OnEvent(EventData photonEvent)
         {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.Ready))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.Ready))
             {
                 RoomManager.IsReadyToPlay ^= true;
             }

@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using Card;
 
-namespace DeckBuilding
+namespace Strategium
 {
     public class Inventory : MonoBehaviour, IDropHandler
     {

@@ -1,9 +1,7 @@
 using Card;
 using Card.Posture;
 using ExitGames.Client.Photon;
-using Photon.Pun;
 using Photon.Realtime;
-using Room.Opponent;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -57,7 +55,7 @@ namespace Room
         {
             SetPosture(posture);
 
-            new RaiseEventData<PostureType>(UserType.Player, postureCard.CurrentPosture).RaiseDuelEvent(DuelEventCode.SendPosture);
+            new RaiseEventData<PostureType>(PlayerController.Instance.SelfUserType.GetOpponent(), postureCard.CurrentPosture).RaiseDuelEvent(DuelEventCode.SendPosture);
             /*PhotonNetwork.RaiseEvent((byte)DuelEventCode.SendPosture,
                 JsonUtility.ToJson(new RaiseEventData(UserType.Opponent, postureCard.CurrentPosture)),
                 RaiseEventOptions.Default,
@@ -115,11 +113,11 @@ namespace Room
 
         public void OnEvent(EventData photonEvent)
         {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SendPosture))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SendPosture))
             {
                 var data = photonEvent.ConvertEventData<PostureType>();
 
-                if (data.TargetUser == UserType.Player)
+                if (data.targetUser == PlayerController.Instance.SelfUserType)
                     SetPosture(data.content);
             }
         }

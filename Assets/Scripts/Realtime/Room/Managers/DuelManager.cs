@@ -22,7 +22,8 @@ namespace Room
         public UnityEvent OnWin { get; private set; } = new();
         [field:SerializeField]
         public UnityEvent OnLose { get; private set; } = new();
-        private static UserType actionToken = UserType.Player;
+        [SerializeField, ReadOnly]
+        private static UserType actionToken = UserType.None;
         public static UnityEvent<UserType> OnActionTokenChanged { get; } = new();
         public static bool IsInDuel { get; private set; } = false;
         public static int StrategyPlanOrder { get; private set; } = 0;
@@ -43,6 +44,14 @@ namespace Room
             Instance = this;
             ctsOnDestory = new();
 
+            uiTimer.OnTimeout.AddListener(() =>
+            {
+                if (actionToken == PlayerController.Instance.SelfUserType)
+                    EndGame(PlayerController.Instance);
+                else
+                    EndGame(OpponentController.Instance);
+            });
+
             PhotonNetwork.AddCallbackTarget(this);
         }
 
@@ -56,7 +65,7 @@ namespace Room
         public static void ResetStrategyPlans()
         {
             StrategyPlanOrder = 0;
-            Opponent.OpponentController.Instance.IsReadyPlanCard = false;
+            OpponentController.Instance.IsReadyPlanCard = false;
             PlayerController.Instance.IsReadyPlanCard = false;
         }
 
@@ -64,7 +73,7 @@ namespace Room
         {
             // opponent
             PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetActionToken,
-                actionToken.GetOpponentUserType(),
+                actionToken.GetOpponent(),
                 RaiseEventOptions.Default,
                 SendOptions.SendReliable);
             // player
@@ -73,10 +82,10 @@ namespace Room
 
         public static void TurnOverActionToken()
         {
-            SetPlayerActionToken(ActionToken.GetOpponentUserType());
+            SetPlayerActionToken(ActionToken.GetOpponent());
         }
 
-        private void SwapActionToken()
+        public static void SwapActionToken()
         {
             if (PhotonNetwork.IsMasterClient) TurnOverActionToken();
         }
@@ -86,7 +95,7 @@ namespace Room
             IsInDuel = true;
             for (int i = 0; i < 3; i++)
             {
-                await UniTask.WaitUntil(() => ActionToken == UserType.Player, cancellationToken: ctsOnDestory.Token);
+                await UniTask.WaitUntil(() => ActionToken == PlayerController.Instance.SelfUserType, cancellationToken: ctsOnDestory.Token);
 
                 // Select deployment
                 PlayerController.Instance.PlanCardController.SelectDeployment(PlayerController.Instance.CurrentCard);
@@ -100,10 +109,11 @@ namespace Room
                 // Wait until opponent card action completed
                 await UniTask.WaitUntil(() => hasOpponentCardActionCompleted, cancellationToken: ctsOnDestory.Token);
 
-                if (ActionToken == UserType.Player)
-                    await CalcaulateCard(PlayerController.Instance.CurrentCard, Opponent.OpponentController.Instance.CurrentCard);
+                bool isPlayerTurn = ActionToken == PlayerController.Instance.SelfUserType;
+                if (isPlayerTurn)
+                    await CalcaulateCard(PlayerController.Instance.CurrentCard, OpponentController.Instance.CurrentCard);
                 else
-                    await CalcaulateCard(Opponent.OpponentController.Instance.CurrentCard, PlayerController.Instance.CurrentCard);
+                    await CalcaulateCard(OpponentController.Instance.CurrentCard, PlayerController.Instance.CurrentCard);
 
                 StrategyPlanOrder++;
                 hasOpponentCardActionCompleted = false;
@@ -139,7 +149,7 @@ namespace Room
         {
             TurnOverActionToken();
 
-            new RaiseEventData<bool>(UserType.Player, true).RaiseDuelEvent(DuelEventCode.CompleteCardAction);
+            new RaiseEventData<bool>(OpponentController.Instance.SelfUserType, true).RaiseDuelEvent(DuelEventCode.CompleteCardAction);
             //PhotonNetwork.RaiseEvent((byte)DuelEventCode.CompleteCardAction,
             //    null,
             //    RaiseEventOptions.Default,
@@ -164,11 +174,11 @@ namespace Room
 
         public void OnEvent(EventData photonEvent)
         {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SetActionToken))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SetActionToken))
             {
                 ActionToken = (UserType)photonEvent.CustomData;
             }
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.CompleteCardAction))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.CompleteCardAction))
             {
                 hasOpponentCardActionCompleted = true;
             }

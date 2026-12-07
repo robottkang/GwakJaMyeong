@@ -1,15 +1,12 @@
+using Cysharp.Threading.Tasks;
+using ExitGames.Client.Photon;
+using Photon.Pun;
+using Photon.Realtime;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
-using System.Linq;
-using System;
 using UnityEngine;
-using UnityEngine.Events;
-using Cysharp.Threading.Tasks;
-using Photon.Pun;
-using Photon.Realtime;
-using ExitGames.Client.Photon;
-using Room.Opponent;
 
 namespace Room
 {
@@ -18,7 +15,7 @@ namespace Room
         private static UniTask phaseChangingTask = new();
         private CancellationTokenSource cts = new();
         
-        private static Phase currentPhase = Phase.BeforeStart;
+        private static Phase currentPhase = Phase.PreGame;
         private static int turnCount = 1;
 
         public static Phase CurrentPhase
@@ -38,9 +35,9 @@ namespace Room
 
         private void Awake()
         {
-            currentPhase = Phase.BeforeStart;
+            currentPhase = Phase.PreGame;
             turnCount = 1;
-            PhaseEventBus.Subscribe(Phase.Launch, () => phaseChangingTask = LaunchPhase(cts.Token));
+            PhaseEventBus.Subscribe(Phase.Opening, () => phaseChangingTask = HandleOpeningPhase(cts.Token));
             PhaseEventBus.Subscribe(Phase.Draw, () => CurrentPhase = Phase.StrategyPlan);
             PhaseEventBus.Subscribe(Phase.StrategyPlan, () => phaseChangingTask = StrategyPlanPhase(cts.Token));
             PhaseEventBus.Subscribe(Phase.Duel, () => phaseChangingTask = DuelPhase(cts.Token));
@@ -58,8 +55,8 @@ namespace Room
         {
             CurrentPhase = CurrentPhase switch
             {
-                Phase.BeforeStart => Phase.Launch,
-                Phase.Launch => Phase.StrategyPlan,
+                Phase.PreGame => Phase.Opening,
+                Phase.Opening => Phase.StrategyPlan,
                 Phase.Draw => Phase.StrategyPlan,
                 Phase.StrategyPlan => Phase.Duel,
                 Phase.Duel => Phase.End,
@@ -85,22 +82,54 @@ namespace Room
             phaseChangingTask = UniTask.CompletedTask;
         }
 
-        #region LaunchPhase
-        private async UniTask LaunchPhase(CancellationToken token)
+        #region OpeningPhase
+        private async UniTask HandleOpeningPhase(CancellationToken token)
         {
-            if (PhotonNetwork.IsMasterClient) ExecuteCoinToss();
-            await ChooseOpeningPosture(token);
+            UniTask playerPostureSelecting = UniTask.Create(async () =>
+            {
+                PlayerController.Instance.PostureCtrl.SelectPosture();
+                await UniTask.WaitUntil(() => !PlayerController.Instance.PostureCtrl.IsPostureChanging, cancellationToken: token);
+            });
+            UniTask opponentPostureSelecting = UniTask.Create(async () =>
+            {
+                OpponentController.Instance.PostureCtrl.SelectPosture();
+                await UniTask.WaitUntil(() => !OpponentController.Instance.PostureCtrl.IsPostureChanging, cancellationToken: token);
+            });
+
+            await ExecuteCoinToss();
+
+            bool isPlayerTurn = DuelManager.ActionToken == PlayerController.Instance.SelfUserType;
+            if (isPlayerTurn)
+            {
+                await playerPostureSelecting;
+                DuelManager.SwapActionToken();
+                await opponentPostureSelecting;
+                DuelManager.SwapActionToken();
+            }
+            else
+            {
+                await opponentPostureSelecting;
+                DuelManager.SwapActionToken();
+                await playerPostureSelecting;
+                DuelManager.SwapActionToken();
+            }
+
             CurrentPhase = Phase.StrategyPlan;
         }
 
-        public void ExecuteCoinToss()
+        public async UniTask ExecuteCoinToss()
         {
-            UserType coin = (UserType)UnityEngine.Random.Range(0, 2);
+            if (PhotonNetwork.IsMasterClient || GameManager.Instance.PlayMode == PlayMode.Solo)
+            {
+                UserType coin = (UserType)UnityEngine.Random.Range(1, 3);
 
-            DuelManager.SetPlayerActionToken(coin);
-            Debug.Log("Coin Toss: " + (coin == UserType.Player ? "mine" : "opponent"));
+                DuelManager.SetPlayerActionToken(coin);
+                Debug.Log($"Coin Toss: {(coin == PlayerController.Instance.SelfUserType ? "mine" : "opponent")}({PlayerController.Instance.SelfUserType})");
+            }
+
+            await UniTask.WaitUntil(() => PlayerController.Instance.SelfUserType != UserType.None);
         }
-
+        /*
         public async UniTask ChooseOpeningPosture(CancellationToken token)
         {
             OpponentController.Instance.PostureCtrl.SelectPosture();
@@ -110,7 +139,7 @@ namespace Room
             await UniTask.WaitUntil(() => !PlayerController.Instance.PostureCtrl.IsPostureChanging, cancellationToken: token);
             DuelManager.TurnOverActionToken();
             await UniTask.WaitUntil(() => !OpponentController.Instance.PostureCtrl.IsPostureChanging, cancellationToken: token);
-        }
+        }*/
         #endregion
 
         #region DrawPhase
@@ -122,6 +151,7 @@ namespace Room
             DuelManager.ResetStrategyPlans();
             await UniTask.WaitUntil(() => 
             PlayerController.Instance.IsReadyPlanCard && OpponentController.Instance.IsReadyPlanCard, cancellationToken: token);
+
             CurrentPhase = Phase.Duel;
         }
         #endregion
@@ -130,6 +160,7 @@ namespace Room
         private async UniTask DuelPhase(CancellationToken token)
         {
             await DuelManager.Instance.StartDuel();
+
             CurrentPhase = Phase.End;
         }
         #endregion
@@ -140,8 +171,8 @@ namespace Room
 
     public enum Phase
     {
-        BeforeStart,
-        Launch,
+        PreGame,
+        Opening,
         Draw,
         StrategyPlan,
         Duel,

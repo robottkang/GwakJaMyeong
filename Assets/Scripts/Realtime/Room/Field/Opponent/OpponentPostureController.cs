@@ -7,7 +7,7 @@ using Photon.Pun;
 using Photon.Realtime;
 using Card;
 
-namespace Room.Opponent
+namespace Room
 {
     public class OpponentPostureController : PostureController, IOnEventCallback
     {
@@ -32,7 +32,7 @@ namespace Room.Opponent
         {
             SetPosture(posture);
 
-            new RaiseEventData<PostureType>(UserType.Opponent, posture).RaiseDuelEvent(DuelEventCode.SendPosture);
+            new RaiseEventData<PostureType>(PlayerController.Instance.SelfUserType, posture).RaiseDuelEvent(DuelEventCode.SendPosture);
             //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SendPosture,
             //    JsonUtility.ToJson(new RaiseEventData(UserType.Opponent, posture)),
             //    RaiseEventOptions.Default,
@@ -52,11 +52,11 @@ namespace Room.Opponent
         // Receive Opponent's Posture Change event
         public void OnEvent(EventData photonEvent)
         {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SendPosture))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SendPosture))
             {
                 var data = photonEvent.ConvertEventData<PostureType>();
 
-                if (data.TargetUser == UserType.Opponent)
+                if (data.targetUser == OpponentController.Instance.SelfUserType)
                 {
                     SetPosture(data.content);
 

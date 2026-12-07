@@ -5,7 +5,7 @@ using Photon.Realtime;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Room.Opponent
+namespace Room
 {
     public class OpponentController : FieldController, IInRoomCallbacks, IOnEventCallback
     {
@@ -25,7 +25,7 @@ namespace Room.Opponent
 
             PhotonNetwork.AddCallbackTarget(this);
 
-            PhaseEventBus.Subscribe(Phase.Launch, () => deck.DrawCard(5));
+            PhaseEventBus.Subscribe(Phase.Opening, () => deck.DrawCard(5));
 
             PhaseEventBus.Subscribe(Phase.Draw, () =>
             {
@@ -38,20 +38,13 @@ namespace Room.Opponent
                 deck.DrawCard(3);
             });
 
-            PhaseEventBus.Subscribe(Phase.End, () =>
-            {
-                foreach (var strategyPlan in StrategyPlans)
-                {
-                    strategyPlan.ClearStrategyPlan();
-                }
-            });
             PhaseEventBus.Subscribe(Phase.End, () => dust.StackCard(3));
         }
 
         private void Start()
         {
             if (PhotonNetwork.IsConnected &&
-                PhotonNetwork.CurrentRoom.PlayerCount != PhotonNetwork.CurrentRoom.MaxPlayers)
+                PhotonNetwork.CurrentRoom.PlayerCount >= 2)
             {
                 deck.DrawCard(deck.cardCount);
             }
@@ -80,12 +73,12 @@ namespace Room.Opponent
 
         public void OnEvent(EventData photonEvent)
         {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.Ready))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.Ready))
             {
                 IsReadyToPlay = photonEvent.ConvertEventData<bool>().content;
             }
 
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SendCardData) && PhaseManager.CurrentPhase == Phase.StrategyPlan)
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SendCardData) && PhaseManager.CurrentPhase == Phase.StrategyPlan)
             {
                 List<CardData.CardCode> cardCodeList = photonEvent.ConvertEventData<List<CardData.CardCode>>().content;
                 Debug.Log($"Receive {cardCodeList[0]}, {cardCodeList[1]}, {cardCodeList[2]}");
@@ -102,11 +95,11 @@ namespace Room.Opponent
                 IsReadyPlanCard = true;
             }
 
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SetCardDepolyment))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SetCardDepolyment))
             {
                 var data = photonEvent.ConvertEventData<CardDeployment>();
 
-                if (data.TargetUser == UserType.Opponent)
+                if (data.targetUser == SelfUserType)
                 {
                     CurrentCard.CurrentDeployment = data.content;
 

@@ -1,21 +1,15 @@
-using Cysharp.Threading.Tasks;
-using ExitGames.Client.Photon;
-using Photon.Pun;
-using Photon.Realtime;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics.Tracing;
 using UnityEditor;
 using UnityEngine;
 
 public class GameManager : SingletonMonoBehaviour<GameManager>
 {
     [SerializeField]
-    private bool enabledDebug = false;
+    private PlayMode playMode = PlayMode.Solo;
     [SerializeField]
-    private bool isSingleMode = false;
+    private bool enabledDebug = false;
+
+    public PlayMode PlayMode => playMode;
     public bool EnabledDebug => enabledDebug;
-    public bool IsSingleMode => isSingleMode;
 
     private void Update()
     {
@@ -31,15 +25,17 @@ public class GameManager : SingletonMonoBehaviour<GameManager>
 
 public enum UserType
 {
-    Player,
-    Opponent
+    None = 0,
+    Player1 = 1,
+    Player2 = 2,
+    Observer = 4,
 }
 
 public static class UserTypeExtension
 {
-    public static UserType GetOpponentUserType(this UserType userType)
+    public static UserType GetOpponent(this UserType userType)
     {
-        return userType ^ (UserType.Player | UserType.Opponent);
+        return userType ^ (UserType.Player1 | UserType.Player2);
     }
 }
 
@@ -53,4 +49,11 @@ public enum DuelEventCode
     SetCardDepolyment,
     CompleteCardAction,
     TakeDamage,
+}
+
+public enum PlayMode
+{
+    Solo,
+    Bot,
+    Multi,
 }

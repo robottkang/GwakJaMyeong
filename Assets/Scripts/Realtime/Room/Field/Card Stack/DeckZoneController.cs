@@ -28,7 +28,7 @@ namespace Room
         
         private void Awake()
         {
-            PhaseEventBus.Subscribe(Phase.Launch, () => Draw(firstDrawCount));
+            PhaseEventBus.Subscribe(Phase.Opening, () => Draw(firstDrawCount));
             PhaseEventBus.Subscribe(Phase.Draw, () => Draw(defaultDrawCount));
         }
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Card;
 
-namespace DeckBuilding
+namespace Strategium
 {
     public class CardGenerater : MonoBehaviour
     {

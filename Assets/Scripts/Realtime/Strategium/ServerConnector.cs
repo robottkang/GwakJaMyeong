@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 using TMPro;
 using Card;
 
-namespace DeckBuilding
+namespace Strategium
 {
     public class ServerConnector : MonoBehaviourPunCallbacks
     {

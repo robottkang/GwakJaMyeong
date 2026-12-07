@@ -16,7 +16,7 @@ namespace Room.UI
 
             DuelManager.OnActionTokenChanged.AddListener(token =>
             {
-                if (token == UserType.Player)
+                if (token == UserType.Player1)
                 {
                     playerTurnDisplay.SetActive(true);
                     opponentTurnDisplay.SetActive(false);

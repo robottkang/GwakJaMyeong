@@ -21,7 +21,7 @@ public static class RaiseEventHelper
         return JsonUtility.FromJson<RaiseEventData<T>>((string)eventData.CustomData);
     }
 
-    public static bool AreEventCodesEqual(this EventData eventData, DuelEventCode eventCode)
+    public static bool IsEventCodeEqual(this EventData eventData, DuelEventCode eventCode)
     {
         return eventData.Code == (byte)eventCode;
     }
@@ -31,6 +31,12 @@ public static class RaiseEventHelper
 public class RaiseEventData<T>
 {
     private RaiseEventData() { }
+    /// <summary>
+    /// Data container for using RaiseEvent simpler
+    /// </summary>
+    /// <param name="targetUser">target user to receive</param>
+    /// <param name="content">data to send</param>
+    /// <exception cref="ArgumentException"></exception>
     public RaiseEventData(UserType targetUser, T content)
     {
         this.targetUser = targetUser;
@@ -40,14 +46,6 @@ public class RaiseEventData<T>
             throw new ArgumentException($"{content} is not serializable");
     }
 
-    /// <summary>
-    /// 송신자 입장의 targetUser
-    /// </summary>
-    [SerializeField]
-    private UserType targetUser;
-    /// <summary>
-    /// 수신자 입장의 targetUser
-    /// </summary>
-    public UserType TargetUser => targetUser.GetOpponentUserType();
+    public UserType targetUser;
     public T content;
 }

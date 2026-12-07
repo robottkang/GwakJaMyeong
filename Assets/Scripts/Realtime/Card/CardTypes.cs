@@ -537,7 +537,7 @@ namespace Card.Types
 
                 if (owner == PlayerController.Instance)
                 {
-                    DuelManager.SetPlayerActionToken(UserType.Player);
+                    DuelManager.SetPlayerActionToken(PlayerController.Instance.SelfUserType);
                 }
             }
         }

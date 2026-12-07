@@ -26,7 +26,7 @@ namespace Room.UI
                 {
                     OnTimeout.Invoke();
                     startsTimer = false;
-                    Debug.Log("Timer end");
+                    Debug.Log("Time over");
                 }
             }
         }

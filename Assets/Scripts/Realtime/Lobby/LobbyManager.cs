@@ -1,21 +1,39 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 using Photon.Pun;
 using Photon.Realtime;
+using System.Linq;
 
 namespace Lobby
 {
     public class LobbyManager : MonoBehaviourPunCallbacks
     {
+        private List<RoomInfo> allRooms = new();
+        private List<RoomInfo> viewRooms = new();
+        private bool isSearching = false;
+
+        [SerializeField]
+        private float rerollCoolTime = 60f;
+        private float nextRerollTime = 0f;
+        [SerializeField]
+        private GameObject roomItemPrefab;
+        [SerializeField]
+        private Transform roomViewContent;
         [SerializeField]
         private TMP_InputField createInput;
         [SerializeField]
-        private TMP_InputField joinInput;
+        private TMP_InputField joinSearchInput;
 
+        private void Update()
+        {
+            if (Time.time > nextRerollTime && !isSearching)
+            {
+                UpdateRoomView();
+            }
+        }
 
         public void CreateRoom()
         {
@@ -27,14 +45,9 @@ namespace Lobby
             PhotonNetwork.CreateRoom(createInput.text, new RoomOptions { MaxPlayers = 2 });
         }
 
-        public void JoinRoom()
+        public void JoinRoom(string roomName)
         {
-            if (joinInput.text.Length == 0)
-            {
-                Debug.Log("input room code to join");
-                return;
-            }
-            PhotonNetwork.JoinRoom(joinInput.text);
+            PhotonNetwork.JoinRoom(roomName);
         }
 
         public void LeaveLobby()
@@ -56,6 +69,28 @@ namespace Lobby
             Debug.Log("Failed to join room: " + message);
         }
 
+        public override void OnRoomListUpdate(List<RoomInfo> roomList)
+        {
+            allRooms = new List<RoomInfo>(roomList);
+        }
+
+        public void UpdateRoomView()
+        {
+            foreach (var room in viewRooms)
+            {
+                if (!(room.IsVisible && room.IsOpen)) continue;
+
+                Instantiate(roomItemPrefab, roomViewContent.GetChild(0)).GetComponent<RoomItem>();
+            }
+
+            nextRerollTime = Time.time + rerollCoolTime;
+        }
+
+        public void SearchRoom(TMP_InputField searchText)
+        {
+
+        }
+
         public override void OnLeftLobby()
         {
             SceneManager.LoadScene(0);
@@ -63,8 +98,8 @@ namespace Lobby
 
         public override void OnDisconnected(DisconnectCause cause)
         {
-            SceneManager.LoadScene(0);
             Debug.LogError(cause);
+            PhotonNetwork.JoinLobby();
         }
     }
 }
