@@ -65,7 +65,7 @@ namespace Room
 
         public void StackCard(int count)
         {
-            while (count > 0 && lastCardIndex < cardObjects.Count)
+            while (count > 0 && lastCardIndex + 1 < cardObjects.Count)
             {
                 lastCardIndex += 1;
                 count -= 1;

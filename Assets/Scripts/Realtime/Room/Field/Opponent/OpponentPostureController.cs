@@ -11,6 +11,8 @@ namespace Room
 {
     public class OpponentPostureController : PostureController, IOnEventCallback
     {
+        private bool receivedOpeningPosture = false;
+
         private void Awake()
         {
             PhotonNetwork.AddCallbackTarget(this);
@@ -32,7 +34,7 @@ namespace Room
         {
             SetPosture(posture);
 
-            new RaiseEventData<PostureType>(PlayerController.Instance.SelfUserType, posture).RaiseDuelEvent(DuelEventCode.SendPosture);
+            new RaiseEventData<PostureType>(OpponentController.Instance.SelfUserType, posture).RaiseDuelEvent(DuelEventCode.SendPosture);
             //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SendPosture,
             //    JsonUtility.ToJson(new RaiseEventData(UserType.Opponent, posture)),
             //    RaiseEventOptions.Default,
@@ -41,7 +43,7 @@ namespace Room
 
         public override void SelectPosture(PostureType availablePosture = (PostureType)(-1))
         {
-            isPostureChanging = true;
+            isPostureChanging = PhaseManager.CurrentPhase != Phase.Opening || !receivedOpeningPosture;
         }
 
         public override void UndoPosture()
@@ -52,12 +54,15 @@ namespace Room
         // Receive Opponent's Posture Change event
         public void OnEvent(EventData photonEvent)
         {
+            if (PhaseManager.CurrentPhase == Phase.GameOver) return;
             if (photonEvent.IsEventCodeEqual(DuelEventCode.SendPosture))
             {
                 var data = photonEvent.ConvertEventData<PostureType>();
 
                 if (data.targetUser == OpponentController.Instance.SelfUserType)
                 {
+                    if (PhaseManager.CurrentPhase == Phase.PreGame || PhaseManager.CurrentPhase == Phase.Opening)
+                        receivedOpeningPosture = true;
                     SetPosture(data.content);
 
                     if (PhaseManager.CurrentPhase != Phase.Duel) return;

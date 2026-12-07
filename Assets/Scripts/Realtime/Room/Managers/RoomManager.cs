@@ -20,34 +20,30 @@ namespace Room
         private void Start()
         {
 #if UNITY_EDITOR
-            if (PhotonNetwork.IsConnected)
+            if (PhotonNetwork.InRoom)
                 Debug.Log(PhotonNetwork.CurrentRoom.ToString());
             else if (GameManager.Instance.EnabledDebug)
                 Debug.Log("Debug mode");
 #endif
             if (!GameManager.Instance.EnabledDebug && !PhotonNetwork.IsConnected)
             {
-                SceneManager.LoadScene("Deck Building");
+                SceneManager.LoadScene(0);
+                return;
             }
 
-            // Assign player's UserType
-            HashSet<UserType> assignedUserTypes = new();
-            foreach (Player player in PhotonNetwork.PlayerList)
-            {
-                player.CustomProperties.TryGetValue(nameof(UserType), out object userTypeObject);
+            AssignUserType();
+        }
 
-                assignedUserTypes.Add((UserType)userTypeObject);
-            }
+        private void AssignUserType()
+        {
+            UserType userType = PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient ? UserType.Player2 : UserType.Player1;
+            PlayerController.Instance.SetUserType(userType);
+            OpponentController.Instance.SetUserType(userType.GetOpponent());
+        }
 
-            foreach (UserType userTypeCanUse in new UserType[] { UserType.Player1, UserType.Player2 })
-            {
-                if (!assignedUserTypes.Contains(userTypeCanUse))
-                {
-                    PlayerController.Instance.SetUserType(userTypeCanUse);
-                    OpponentController.Instance.SetUserType(userTypeCanUse.GetOpponent());
-                    break;
-                }
-            }
+        public override void OnMasterClientSwitched(Player newMasterClient)
+        {
+            if (PhaseManager.CurrentPhase == Phase.PreGame) AssignUserType();
         }
 
         public void LeaveRoom()
@@ -62,8 +58,7 @@ namespace Room
 
         public override void OnLeftRoom()
         {
-            PhotonNetwork.JoinLobby();
-            PhotonNetwork.LoadLevel("Lobby");
+            SceneManager.LoadScene("Lobby");
         }
 
         public override void OnPlayerLeftRoom(Player otherPlayer)
@@ -76,6 +71,7 @@ namespace Room
 
         public override void OnDisconnected(DisconnectCause cause)
         {
+            PhaseEventBus.Clear();
             SceneManager.LoadScene(0);
         }
     }

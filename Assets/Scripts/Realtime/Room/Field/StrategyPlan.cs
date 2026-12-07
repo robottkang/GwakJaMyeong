@@ -55,6 +55,8 @@ namespace Room
             var thisCards = new Queue<GameObject>(this.placedCardObjects);
             this.placedCardObjects.Clear();
             target.placedCardObjects.Clear();
+            firstPlacedPlanCard = null;
+            target.firstPlacedPlanCard = null;
             while (thisCards.Count > 0)
                 target.PlaceCard(thisCards.Dequeue());
             while (targetCards.Count > 0)

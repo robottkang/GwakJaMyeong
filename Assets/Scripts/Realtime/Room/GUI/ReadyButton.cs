@@ -13,7 +13,7 @@ using System.Threading;
 
 namespace Room.UI
 {
-    public class ReadyButton : MonoBehaviourPunCallbacks, IOnEventCallback
+    public class ReadyButton : MonoBehaviourPunCallbacks
     {
         [SerializeField]
         private Button readyButton;
@@ -79,21 +79,12 @@ namespace Room.UI
                     case PlayMode.Multi:
                         readyButton.interactable = false;
 
-                        RoomManager.IsReadyToPlay ^= true;
-                        bool failedToSend = !new RaiseEventData<bool>(UserType.Player2, true).RaiseDuelEvent(DuelEventCode.Ready);
-                        //!PhotonNetwork.RaiseEvent((byte)DuelEventCode.Ready,
-                        //true,
-                        //RaiseEventOptions.Default,
-                        //SendOptions.SendReliable);
-                        if (failedToSend)
-                            throw new Exception("Failed to send ready event");
-
-                        UniTask.Void(async (token) =>
+                        var properties = new ExitGames.Client.Photon.Hashtable
                         {
-                            await UniTask.WaitUntil(() => !RoomManager.IsReadyToPlay, cancellationToken: token);
-
-                            PhaseManager.ChangeNextPhase();
-                        }, cts.Token);
+                            { "Ready" + PhotonNetwork.LocalPlayer.ActorNumber, true }
+                        };
+                        if (!PhotonNetwork.CurrentRoom.SetCustomProperties(properties))
+                            readyButton.interactable = true;
                         break;
                     default:
                         break;
@@ -134,12 +125,15 @@ namespace Room.UI
             }
         }
 
-        public void OnEvent(EventData photonEvent)
+        public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable propertiesThatChanged)
         {
-            if (photonEvent.IsEventCodeEqual(DuelEventCode.Ready))
+            if (PhaseManager.CurrentPhase != Phase.PreGame || PhotonNetwork.CurrentRoom.PlayerCount != 2) return;
+            foreach (Player player in PhotonNetwork.PlayerList)
             {
-                RoomManager.IsReadyToPlay ^= true;
+                if (!PhotonNetwork.CurrentRoom.CustomProperties.ContainsKey("Ready" + player.ActorNumber)) return;
             }
+
+            PhaseManager.ChangeNextPhase();
         }
     }
 }

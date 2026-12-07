@@ -38,6 +38,7 @@ namespace Card.Types
             if (damage > 0)
             {
                 ApplyDamage(damage, targetField);
+                if (DuelManager.Instance.HasGameEnded) return;
                 Disable(targetCard);
             }
             if (onwerField.CurrentCard.CardData.FinishingPosture != Posture.PostureType.None)
@@ -53,6 +54,7 @@ namespace Card.Types
         {
             if (guardCard.CurrentDeployment == CardDeployment.Opened &&
                 oppoentCard.CurrentDeployment == CardDeployment.Opened &&
+                oppoentCard.CardData.Attack != CardData.AttackType.None &&
                 guardCard.CardData.GuardPoint.HasFlag(oppoentCard.CardData.Attack))
             {
                 return true;
@@ -95,7 +97,7 @@ namespace Card.Types
 
         public virtual void Disable(FieldController owner)
         {
-            owner.CurrentCard.Disabled = false;
+            owner.CurrentCard.Disabled = true;
         }
 
         /// <summary>
@@ -143,7 +145,10 @@ namespace Card.Types
 
         public bool CheckGuardPoint(PlanCard guardCard, PlanCard opponentCard)
         {
-            if (guardCard.CardData.GuardPoint.HasFlag(opponentCard.CardData.Attack))
+            if (guardCard.CurrentDeployment == CardDeployment.Opened &&
+                opponentCard.CurrentDeployment == CardDeployment.Opened &&
+                opponentCard.CardData.Attack != CardData.AttackType.None &&
+                guardCard.CardData.GuardPoint.HasFlag(opponentCard.CardData.Attack))
             {
                 return true;
             }
@@ -174,7 +179,7 @@ namespace Card.Types
 
         public void Disable(FieldController owner)
         {
-            owner.CurrentCard.Disabled = false;
+            owner.CurrentCard.Disabled = true;
         }
 
         public virtual void SumStart(FieldController owner, FieldController opponent)
@@ -373,7 +378,7 @@ namespace Card.Types
 
             int order = DuelManager.StrategyPlanOrder;
             PlanCard nextPlanCard;
-            if (order < 3 && (nextPlanCard = owner.GetCard(order + 1))
+            if (order + 1 < owner.StrategyPlans.Length && (nextPlanCard = owner.GetCard(order + 1))
                 .CardData.Attack == CardData.AttackType.Stab)
             {
                 nextPlanCard.DamageBuff += 2;
@@ -415,7 +420,8 @@ namespace Card.Types
         public override void SumEnd(FieldController owner, FieldController opponent)
         {
             int order = DuelManager.StrategyPlanOrder;
-            if (!opponent.CurrentCard.Invaildated && order < 3)
+            if (!owner.CurrentCard.Disabled && !owner.CurrentCard.Invaildated &&
+                !opponent.CurrentCard.Invaildated && order + 1 < owner.StrategyPlans.Length)
                 Disable(owner.GetCard(order + 1));
         }
     }
@@ -458,7 +464,7 @@ namespace Card.Types
         {
             owner.PostureCtrl.ChangePosture(Posture.PostureType.VomTag);
 
-            if (DuelManager.StrategyPlanOrder < 3)
+            if (DuelManager.StrategyPlanOrder + 1 < owner.StrategyPlans.Length)
             {
                 PlanCard nextPlanCard = owner.GetCard(DuelManager.StrategyPlanOrder + 1);
                 nextPlanCard.CanInvaildate = true;
@@ -504,7 +510,7 @@ namespace Card.Types
             PlanCard opponentPlanCard = opponent.CurrentCard;
 
             if (opponentPlanCard.CardData.CardType is AttackCard &&
-                opponentPlanCard.CardData.Damage + opponentPlanCard.DamageBuff - opponentPlanCard.DamageDebuff < 2)
+                opponentPlanCard.CardData.Damage + opponentPlanCard.DamageBuff - opponentPlanCard.DamageDebuff <= 2)
             {
                 Invaildate(opponentPlanCard);
             }
@@ -515,7 +521,7 @@ namespace Card.Types
         public override void Sum(FieldController owner, FieldController opponent)
         {
             int order = DuelManager.StrategyPlanOrder;
-            if (opponent.CurrentCard.Invaildated && order < 3)
+            if (opponent.CurrentCard.Invaildated && order + 1 < opponent.StrategyPlans.Length)
             {
                 Disable(opponent.GetCard(order + 1));
             }

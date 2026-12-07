@@ -14,6 +14,16 @@ namespace Room
         [SerializeField]
         private PostureInfo[] postureInfos = new PostureInfo[4];
 
+        private void OnEnable()
+        {
+            Photon.Pun.PhotonNetwork.AddCallbackTarget(this);
+        }
+
+        private void OnDisable()
+        {
+            Photon.Pun.PhotonNetwork.RemoveCallbackTarget(this);
+        }
+
         private void Start()
         {
             Initialize();
@@ -22,6 +32,7 @@ namespace Room
         // change the posture's data and transform depending on the mouse position when on mouse up
         private void Update()
         {
+            if (PhaseManager.CurrentPhase == Phase.GameOver) return;
             if (!(Input.GetMouseButtonUp(0) && isPostureChanging)) return;
 
             Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit mouseRaycastHit, Mathf.Infinity, LayerMask.GetMask("Board"));
@@ -55,7 +66,7 @@ namespace Room
         {
             SetPosture(posture);
 
-            new RaiseEventData<PostureType>(PlayerController.Instance.SelfUserType.GetOpponent(), postureCard.CurrentPosture).RaiseDuelEvent(DuelEventCode.SendPosture);
+            new RaiseEventData<PostureType>(PlayerController.Instance.SelfUserType, postureCard.CurrentPosture).RaiseDuelEvent(DuelEventCode.SendPosture);
             /*PhotonNetwork.RaiseEvent((byte)DuelEventCode.SendPosture,
                 JsonUtility.ToJson(new RaiseEventData(UserType.Opponent, postureCard.CurrentPosture)),
                 RaiseEventOptions.Default,

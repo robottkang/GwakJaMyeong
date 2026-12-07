@@ -32,7 +32,7 @@ namespace Room
 
         private void Update()
         {
-            HandlePlanCard();
+            if (PhaseManager.CurrentPhase == Phase.Duel) HandlePlanCard();
         }
 
         private void HandlePlanCard()
@@ -47,20 +47,20 @@ namespace Room
                 // forwards, Open
                 if (angle <= 90f && angle >= -90f && !planCard.Disabled && CanOpen)
                 {
+                    SendDeployment(CardDeployment.Opened);
                     planCard.Open();
-                    SendDeployment(planCard, CardDeployment.Opened);
                 }
                 // backwards, Turn
                 else if ((angle > 90f || angle < -90f) && !planCard.Disabled && CanTurn)
                 {
+                    SendDeployment(CardDeployment.Turned);
                     planCard.Turn();
-                    SendDeployment(planCard, CardDeployment.Turned);
                 }
                 // Disable
                 else
                 {
+                    SendDeployment(CardDeployment.Disabled);
                     planCard.Disable();
-                    SendDeployment(planCard, CardDeployment.Disabled);
                 }
 
                 isSelecting = false;
@@ -81,11 +81,9 @@ namespace Room
             ActivateOptions(planCard);
         }
 
-        private void SendDeployment(PlanCard target, CardDeployment deployment)
+        private void SendDeployment(CardDeployment deployment)
         {
-            target.CurrentDeployment = deployment;
-
-            new RaiseEventData<CardDeployment>(OpponentController.Instance.SelfUserType, deployment).RaiseDuelEvent(DuelEventCode.SetCardDepolyment);
+            new RaiseEventData<CardDeployment>(PlayerController.Instance.SelfUserType, deployment).RaiseDuelEvent(DuelEventCode.SetCardDepolyment);
             //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetCardDepolyment,
             //    JsonUtility.ToJson(new RaiseEventData(UserType.Player, (int)deployment)),
             //    RaiseEventOptions.Default,

@@ -26,6 +26,8 @@ namespace Card
         public Action onInvaildate = null;
 
         public bool CanMove { get; set; } = false;
+        private bool CanDrag => CanMove && OnwerFieldCtrl is PlayerController &&
+            !PlayerController.Instance.IsReadyPlanCard && PhaseManager.CurrentPhase == Phase.StrategyPlan;
         public int DamageBuff { get; set; } = 0;
         public int DamageDebuff { get; set; } = 0;
         /// <summary>
@@ -120,7 +122,7 @@ namespace Card
             CurrentStrategyPlan = null;
             OnwerFieldCtrl = ownerFieldCtrl;
             cardSprite.sprite = AssetDatabase.Instance.CardSprites[cardData.ThisCardCode];
-            cardSprite.color = Color.white;
+            cardSprite.color = backgroundSprite.color = Color.white;
         }
         public void Initialize(CardData.CardCode cardCode, FieldController ownerFieldCtrl)
         {
@@ -131,7 +133,7 @@ namespace Card
         {
             CurrentDeployment = CardDeployment.Opened;
 
-            if (Disabled || Invaildated)
+            if (!Disabled && !Invaildated)
             {
                 cardData.Open(OnwerFieldCtrl);
             }
@@ -155,9 +157,9 @@ namespace Card
             cardData.Disable(OnwerFieldCtrl);
         }
 
-        public async UniTask SumStart()
+        public UniTask SumStart()
         {
-            if (Disabled || Invaildated)
+            if (!Disabled && !Invaildated)
             {
                 cardData.SumStart(OnwerFieldCtrl);
             }
@@ -167,19 +169,22 @@ namespace Card
                 Debug.Log("Sum is Denied");
             }
 #endif
+            return UniTask.CompletedTask;
         }
 
-        public async UniTask Sum()
+        public UniTask Sum()
         {
-            if (Disabled || Invaildated)
+            if (!Disabled && !Invaildated)
             {
                 cardData.Sum(OnwerFieldCtrl);
             }
+            return UniTask.CompletedTask;
         }
 
-        public async UniTask SumEnd()
+        public UniTask SumEnd()
         {
             cardData.SumEnd(OnwerFieldCtrl);
+            return UniTask.CompletedTask;
         }
 
         private void PickUp()
@@ -224,21 +229,21 @@ namespace Card
 
         private void OnMouseDown()
         {
-            if (!CanMove) return;
+            if (!CanDrag) return;
 
             PickUp();
         }
 
         private void OnMouseDrag()
         {
-            if (!CanMove) return;
+            if (!CanDrag) return;
 
             Move();
         }
 
         private void OnMouseUp()
         {
-            if (!CanMove) return;
+            if (!CanDrag) return;
 
             Drop();
         }

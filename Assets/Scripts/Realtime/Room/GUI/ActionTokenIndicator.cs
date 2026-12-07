@@ -14,19 +14,19 @@ namespace Room.UI
             playerTurnDisplay.SetActive(false);
             opponentTurnDisplay.SetActive(false);
 
-            DuelManager.OnActionTokenChanged.AddListener(token =>
-            {
-                if (token == UserType.Player1)
-                {
-                    playerTurnDisplay.SetActive(true);
-                    opponentTurnDisplay.SetActive(false);
-                }
-                else
-                {
-                    playerTurnDisplay.SetActive(false);
-                    opponentTurnDisplay.SetActive(true);
-                }
-            });
+            DuelManager.OnActionTokenChanged.AddListener(DisplayToken);
+        }
+
+        private void OnDestroy()
+        {
+            DuelManager.OnActionTokenChanged.RemoveListener(DisplayToken);
+        }
+
+        private void DisplayToken(UserType token)
+        {
+            bool playerTurn = token == PlayerController.Instance.SelfUserType;
+            playerTurnDisplay.SetActive(playerTurn);
+            opponentTurnDisplay.SetActive(!playerTurn);
         }
     }
 }

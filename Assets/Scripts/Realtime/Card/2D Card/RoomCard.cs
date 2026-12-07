@@ -27,14 +27,14 @@ namespace Card
 
         public override void OnBeginDrag(PointerEventData eventData)
         {
-            if (!canMove) return;
+            if (!canMove || PlayerController.Instance.IsReadyPlanCard) return;
 
             base.OnBeginDrag(eventData);
         }
 
         public override void OnEndDrag(PointerEventData eventData)
         {
-            if (!canMove) return;
+            if (!canMove || PlayerController.Instance.IsReadyPlanCard) return;
 
             base.OnEndDrag(eventData);
 
@@ -58,7 +58,7 @@ namespace Card
 
         public override void OnDrag(PointerEventData eventData)
         {
-            if (!canMove) return;
+            if (!canMove || PlayerController.Instance.IsReadyPlanCard) return;
 
             base.OnDrag(eventData);
         }

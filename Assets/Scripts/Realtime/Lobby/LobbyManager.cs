@@ -11,28 +11,25 @@ namespace Lobby
 {
     public class LobbyManager : MonoBehaviourPunCallbacks
     {
-        private List<RoomInfo> allRooms = new();
-        private List<RoomInfo> viewRooms = new();
-        private bool isSearching = false;
+        private Dictionary<string, RoomInfo> allRooms = new();
+        private string roomSearchText = string.Empty;
 
-        [SerializeField]
-        private float rerollCoolTime = 60f;
-        private float nextRerollTime = 0f;
         [SerializeField]
         private GameObject roomItemPrefab;
         [SerializeField]
         private Transform roomViewContent;
         [SerializeField]
         private TMP_InputField createInput;
-        [SerializeField]
-        private TMP_InputField joinSearchInput;
-
-        private void Update()
+        private void Start()
         {
-            if (Time.time > nextRerollTime && !isSearching)
-            {
-                UpdateRoomView();
-            }
+            if (PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InLobby)
+                PhotonNetwork.JoinLobby();
+            UpdateRoomView();
+        }
+
+        public override void OnConnectedToMaster()
+        {
+            if (!PhotonNetwork.InLobby) PhotonNetwork.JoinLobby();
         }
 
         public void CreateRoom()
@@ -71,24 +68,41 @@ namespace Lobby
 
         public override void OnRoomListUpdate(List<RoomInfo> roomList)
         {
-            allRooms = new List<RoomInfo>(roomList);
+            foreach (var room in roomList)
+            {
+                if (room.RemovedFromList)
+                    allRooms.Remove(room.Name);
+                else
+                    allRooms[room.Name] = room;
+            }
+
+            UpdateRoomView();
         }
 
         public void UpdateRoomView()
         {
-            foreach (var room in viewRooms)
+            Transform content = roomViewContent.GetChild(0);
+            foreach (RoomItem item in content.GetComponentsInChildren<RoomItem>())
             {
-                if (!(room.IsVisible && room.IsOpen)) continue;
-
-                Instantiate(roomItemPrefab, roomViewContent.GetChild(0)).GetComponent<RoomItem>();
+                item.gameObject.SetActive(false);
+                Destroy(item.gameObject);
             }
 
-            nextRerollTime = Time.time + rerollCoolTime;
+            foreach (var room in allRooms.Values.OrderBy(room => room.Name))
+            {
+                if (!room.IsVisible || !room.IsOpen ||
+                    (room.MaxPlayers > 0 && room.PlayerCount >= room.MaxPlayers)) continue;
+                if (room.Name.IndexOf(roomSearchText, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+
+                RoomItem item = Instantiate(roomItemPrefab, content).GetComponent<RoomItem>();
+                item.SetRoomName(room.Name);
+            }
         }
 
         public void SearchRoom(TMP_InputField searchText)
         {
-
+            roomSearchText = searchText.text.Trim();
+            UpdateRoomView();
         }
 
         public override void OnLeftLobby()
@@ -99,7 +113,7 @@ namespace Lobby
         public override void OnDisconnected(DisconnectCause cause)
         {
             Debug.LogError(cause);
-            PhotonNetwork.JoinLobby();
+            SceneManager.LoadScene(0);
         }
     }
 }

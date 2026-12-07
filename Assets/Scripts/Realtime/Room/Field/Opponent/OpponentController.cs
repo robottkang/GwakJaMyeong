@@ -14,6 +14,7 @@ namespace Room
         [SerializeField]
         private CardStackController dust;
         public bool IsReadyToPlay { get; private set; } = false;
+        private List<CardData.CardCode> pendingPlanCards;
         public bool IsReadyPlanCard { get; set; } = false;
         public override FieldController OpponentField => PlayerController.Instance;
 
@@ -29,7 +30,7 @@ namespace Room
 
             PhaseEventBus.Subscribe(Phase.Draw, () =>
             {
-                if (deck.CardObjects.Length == 0)
+                if (deck.LastCardIndex < 0)
                 {
                     dust.DrawCard(9);
                     deck.StackCard(9);
@@ -38,15 +39,19 @@ namespace Room
                 deck.DrawCard(3);
             });
 
-            PhaseEventBus.Subscribe(Phase.End, () => dust.StackCard(3));
+            PhaseEventBus.Subscribe(Phase.End, () =>
+            {
+                foreach (var plan in StrategyPlans) plan.ClearStrategyPlan();
+                dust.StackCard(3);
+            });
         }
 
         private void Start()
         {
-            if (PhotonNetwork.IsConnected &&
+            if (PhotonNetwork.InRoom &&
                 PhotonNetwork.CurrentRoom.PlayerCount >= 2)
             {
-                deck.DrawCard(deck.cardCount);
+                deck.StackCard(deck.cardCount);
             }
         }
 
@@ -71,28 +76,38 @@ namespace Room
 
         public void OnMasterClientSwitched(Player newMasterClient) { }
 
+        public void PlacePendingPlanCards()
+        {
+            if (pendingPlanCards == null || pendingPlanCards.Count != StrategyPlans.Length || IsReadyPlanCard) return;
+
+            List<CardData.CardCode> cardCodeList = pendingPlanCards;
+            pendingPlanCards = null;
+            Debug.Log($"Receive {cardCodeList[0]}, {cardCodeList[1]}, {cardCodeList[2]}");
+
+            for (int i = 0; i < cardCodeList.Count; i++)
+            {
+                GameObject planCardObj = ObjectPool.GetObject("Card Pool");
+                planCardObj.GetComponent<PlanCard>().Initialize(cardCodeList[i], this);
+                planCardObj.transform.rotation = Quaternion.Euler(0, 0, 180f);
+                planCardObj.GetComponent<PlanCard>().CanMove = false;
+                StrategyPlans[i].PlaceCard(planCardObj);
+            }
+
+            IsReadyPlanCard = true;
+        }
+
         public void OnEvent(EventData photonEvent)
         {
+            if (PhaseManager.CurrentPhase == Phase.GameOver) return;
             if (photonEvent.IsEventCodeEqual(DuelEventCode.Ready))
             {
                 IsReadyToPlay = photonEvent.ConvertEventData<bool>().content;
             }
 
-            if (photonEvent.IsEventCodeEqual(DuelEventCode.SendCardData) && PhaseManager.CurrentPhase == Phase.StrategyPlan)
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SendCardData))
             {
-                List<CardData.CardCode> cardCodeList = photonEvent.ConvertEventData<List<CardData.CardCode>>().content;
-                Debug.Log($"Receive {cardCodeList[0]}, {cardCodeList[1]}, {cardCodeList[2]}");
-
-                for (int i = 0; i < cardCodeList.Count; i++)
-                {
-                    GameObject planCardObj = ObjectPool.GetObject("Card Pool");
-                    planCardObj.GetComponent<PlanCard>().Initialize(cardCodeList[i], this);
-                    planCardObj.transform.rotation = Quaternion.Euler(0, 0, 180f);
-                    planCardObj.GetComponent<PlanCard>().CanMove = false;
-                    StrategyPlans[i].PlaceCard(planCardObj);
-                }
-
-                IsReadyPlanCard = true;
+                pendingPlanCards = photonEvent.ConvertEventData<List<CardData.CardCode>>().content;
+                if (PhaseManager.CurrentPhase == Phase.StrategyPlan) PlacePendingPlanCards();
             }
 
             if (photonEvent.IsEventCodeEqual(DuelEventCode.SetCardDepolyment))
@@ -101,9 +116,7 @@ namespace Room
 
                 if (data.targetUser == SelfUserType)
                 {
-                    CurrentCard.CurrentDeployment = data.content;
-
-                    switch (CurrentCard.CurrentDeployment)
+                    switch (data.content)
                     {
                         case CardDeployment.Opened:
                             CurrentCard.Open();

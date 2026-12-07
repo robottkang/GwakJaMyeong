@@ -35,6 +35,8 @@ namespace Room.UI
 
         public void TrySendPlanCards()
         {
+            if (PlayerController.Instance.IsReadyPlanCard) return;
+
             for (int i = 0; i < 3; i++)
             {
                 Card.PlanCard planCard;

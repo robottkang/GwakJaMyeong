@@ -9,7 +9,6 @@ namespace Room
         [Header("- Solo")]
         [SerializeField]
         private PostureController soloPostureCtrl;
-        [SerializeField]
 
         private void Start()
         {
@@ -19,7 +18,7 @@ namespace Room
                     // OpponentPostureController가 setposture을 실행할때 Changer 실행
                     break;
                 default:
-                    throw new System.Exception("?");
+                    break;
             }
         }
     }

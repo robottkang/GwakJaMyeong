@@ -45,6 +45,8 @@ namespace Room
 
         public virtual void ApplyDamage(int damage)
         {
+            if (DuelManager.Instance.HasGameEnded) return;
+
             hp -= damage;
 
             if (hp <= 0)

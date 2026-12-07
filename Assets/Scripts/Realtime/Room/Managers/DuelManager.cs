@@ -16,6 +16,9 @@ namespace Room
         public static DuelManager Instance { get; private set; }
 
         private bool hasOpponentCardActionCompleted = false;
+        private int resolvedSlot = 0;
+        private int opponentResolvedSlot = 0;
+        public bool HasGameEnded { get; private set; }
         [SerializeField]
         private Timer uiTimer = null;
         [field:SerializeField]
@@ -32,8 +35,8 @@ namespace Room
             get => actionToken;
             private set
             {
-                OnActionTokenChanged.Invoke(value);
                 actionToken = value;
+                OnActionTokenChanged.Invoke(value);
             }
         }
 
@@ -42,7 +45,9 @@ namespace Room
         private void Awake()
         {
             Instance = this;
-            ctsOnDestory = new();
+            actionToken = UserType.None;
+            StrategyPlanOrder = 0;
+            IsInDuel = false;
 
             uiTimer.OnTimeout.AddListener(() =>
             {
@@ -71,11 +76,11 @@ namespace Room
 
         public static void SetPlayerActionToken(UserType actionToken)
         {
-            // opponent
-            PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetActionToken,
-                actionToken.GetOpponent(),
-                RaiseEventOptions.Default,
-                SendOptions.SendReliable);
+            if (PhotonNetwork.InRoom)
+            {
+                PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetActionToken, (int)actionToken,
+                    RaiseEventOptions.Default, SendOptions.SendReliable);
+            }
             // player
             ActionToken = actionToken;
         }
@@ -87,7 +92,7 @@ namespace Room
 
         public static void SwapActionToken()
         {
-            if (PhotonNetwork.IsMasterClient) TurnOverActionToken();
+            ActionToken = ActionToken.GetOpponent();
         }
 
         public async UniTask StartDuel()
@@ -95,28 +100,34 @@ namespace Room
             IsInDuel = true;
             for (int i = 0; i < 3; i++)
             {
-                await UniTask.WaitUntil(() => ActionToken == PlayerController.Instance.SelfUserType, cancellationToken: ctsOnDestory.Token);
+                UserType firstUser = ActionToken;
+                bool playerFirst = firstUser == PlayerController.Instance.SelfUserType;
+                if (!playerFirst) await WaitForOpponent();
 
-                // Select deployment
+                ActionToken = PlayerController.Instance.SelfUserType;
                 PlayerController.Instance.PlanCardController.SelectDeployment(PlayerController.Instance.CurrentCard);
-
-                // Wait until player select deployment
                 await UniTask.WaitUntil(() => !PlayerController.Instance.PlanCardController.IsSelecting &&
-                !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
-                
+                    !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
                 CompleteCardAction();
 
-                // Wait until opponent card action completed
-                await UniTask.WaitUntil(() => hasOpponentCardActionCompleted, cancellationToken: ctsOnDestory.Token);
+                if (playerFirst) await WaitForOpponent();
+                ActionToken = firstUser;
 
-                bool isPlayerTurn = ActionToken == PlayerController.Instance.SelfUserType;
-                if (isPlayerTurn)
+                if (playerFirst)
                     await CalcaulateCard(PlayerController.Instance.CurrentCard, OpponentController.Instance.CurrentCard);
                 else
                     await CalcaulateCard(OpponentController.Instance.CurrentCard, PlayerController.Instance.CurrentCard);
 
+                ctsOnDestory.Token.ThrowIfCancellationRequested();
                 StrategyPlanOrder++;
                 hasOpponentCardActionCompleted = false;
+                if (PhotonNetwork.InRoom)
+                {
+                    resolvedSlot++;
+                    new RaiseEventData<int>(OpponentController.Instance.SelfUserType, resolvedSlot)
+                        .RaiseDuelEvent(DuelEventCode.ResolvedSlot);
+                    await UniTask.WaitUntil(() => opponentResolvedSlot >= resolvedSlot, cancellationToken: ctsOnDestory.Token);
+                }
             }
 
             SwapActionToken();
@@ -124,40 +135,54 @@ namespace Room
             IsInDuel = false;
         }
 
+        private async UniTask WaitForOpponent()
+        {
+            ActionToken = OpponentController.Instance.SelfUserType;
+            await UniTask.WaitUntil(() => hasOpponentCardActionCompleted &&
+                !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
+        }
+
         private async UniTask CalcaulateCard(PlanCard attacker, PlanCard defender)
         {
             Debug.Log($"{attacker.OnwerFieldCtrl}: {attacker.CardData.ThisCardCode}\n{defender.OnwerFieldCtrl}: {defender.CardData.ThisCardCode}");
 
-            UniTask[] cardActionOrder = new UniTask[]
+            System.Func<UniTask>[] cardActionOrder = new System.Func<UniTask>[]
             {
-                attacker.SumStart(),
-                defender.SumStart(),
-                attacker.Sum(),
-                defender.Sum(),
-                attacker.SumEnd(),
-                defender.SumEnd()
+                attacker.SumStart,
+                defender.SumStart,
+                attacker.Sum,
+                defender.Sum,
+                attacker.SumEnd,
+                defender.SumEnd
             };
 
             foreach (var action in cardActionOrder)
             {
-                await action;
+                ctsOnDestory.Token.ThrowIfCancellationRequested();
+                await action();
+                ctsOnDestory.Token.ThrowIfCancellationRequested();
                 await UniTask.WaitUntil(() => !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
             }
         }
 
         private void CompleteCardAction()
         {
-            TurnOverActionToken();
-
-            new RaiseEventData<bool>(OpponentController.Instance.SelfUserType, true).RaiseDuelEvent(DuelEventCode.CompleteCardAction);
-            //PhotonNetwork.RaiseEvent((byte)DuelEventCode.CompleteCardAction,
-            //    null,
-            //    RaiseEventOptions.Default,
-            //    SendOptions.SendReliable);
+            if (PhotonNetwork.InRoom)
+            {
+                new RaiseEventData<bool>(OpponentController.Instance.SelfUserType, true).RaiseDuelEvent(DuelEventCode.CompleteCardAction);
+            }
         }
 
         public void EndGame(FieldController loser)
         {
+            if (HasGameEnded) return;
+
+            HasGameEnded = true;
+            IsInDuel = false;
+            uiTimer.StopTimer();
+            ctsOnDestory.Cancel();
+            PhaseManager.CurrentPhase = Phase.GameOver;
+
             if (loser is PlayerController)
             {
                 // Display lose
@@ -174,9 +199,15 @@ namespace Room
 
         public void OnEvent(EventData photonEvent)
         {
+            if (HasGameEnded) return;
+
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.ResolvedSlot))
+            {
+                opponentResolvedSlot = photonEvent.ConvertEventData<int>().content;
+            }
             if (photonEvent.IsEventCodeEqual(DuelEventCode.SetActionToken))
             {
-                ActionToken = (UserType)photonEvent.CustomData;
+                ActionToken = (UserType)(int)photonEvent.CustomData;
             }
             if (photonEvent.IsEventCodeEqual(DuelEventCode.CompleteCardAction))
             {

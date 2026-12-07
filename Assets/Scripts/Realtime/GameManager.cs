@@ -8,7 +8,7 @@ public class GameManager : SingletonMonoBehaviour<GameManager>
     [SerializeField]
     private bool enabledDebug = false;
 
-    public PlayMode PlayMode => playMode;
+    public PlayMode PlayMode => Photon.Pun.PhotonNetwork.InRoom ? PlayMode.Multi : playMode;
     public bool EnabledDebug => enabledDebug;
 
     private void Update()
@@ -49,6 +49,7 @@ public enum DuelEventCode
     SetCardDepolyment,
     CompleteCardAction,
     TakeDamage,
+    ResolvedSlot,
 }
 
 public enum PlayMode
