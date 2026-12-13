@@ -1,5 +1,5 @@
 using Card.Posture;
-using Card.Types;
+using Room.UI;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using Room;
@@ -17,22 +17,23 @@ namespace Card
         private SpriteRenderer backgroundSprite;
         [SerializeField, ReadOnly]
         private CardData cardData;
-        private CardDeployment currentDeployment;
         [SerializeField, ReadOnly]
         private StrategyPlan currentStrategyPlan;
         private Vector3 originPosition;
-        private bool invalidated = false;
-        private bool disabled = false;
+        public CardState State { get; private set; } = new();
         public CardData CopySource { get; set; }
-        public bool ResistedInvalidation { get; private set; }
-        public bool InvalidatedAttack { get; private set; }
-        public int StabBuff { get; set; }
-        public bool IsOpened => CurrentDeployment == CardDeployment.Opened && !Disabled && !Invalidated;
-        public bool IsActiveAttack => IsOpened && cardData.CardType is AttackCard ||
-            CurrentDeployment == CardDeployment.Turned && cardData != null && cardData.CardType is OchsAttack &&
-            !Disabled && !Invalidated;
-        public int ModifiedDamage => cardData.Damage + DamageBuff - DamageDebuff +
-            (cardData.Attack == CardData.AttackType.Stab ? StabBuff : 0);
+        public bool ResistedInvalidation => State.ResistedInvalidation;
+        public bool InvalidatedAttack => State.InvalidatedAttack;
+        public bool Invalidated => State.Invalidated;
+        public bool IsOpened => State.IsOpened;
+        public bool IsActiveAttack => State.IsActiveAttack;
+        public int ModifiedDamage => State.ModifiedDamage;
+        public int StabBuff { get => State.StabBuff; set => State.StabBuff = value; }
+        public int DamageBuff { get => State.DamageBuff; set => State.DamageBuff = value; }
+        public int DamageDebuff { get => State.DamageDebuff; set => State.DamageDebuff = value; }
+        public bool CanInvalidate { get => State.CanInvalidate; set => State.CanInvalidate = value; }
+        public bool CanTurn { get => State.CanTurn; set => State.CanTurn = value; }
+
         public PlanCard NextCard
         {
             get
@@ -42,60 +43,25 @@ namespace Card
             }
         }
 
-        public bool CanMove { get; set; } = false;
-        private bool CanDrag => CanMove && OwnerFieldCtrl is PlayerController &&
-            !PlayerController.Instance.IsReadyPlanCard && PhaseManager.CurrentPhase == Phase.StrategyPlan;
-        public int DamageBuff { get; set; } = 0;
-        public int DamageDebuff { get; set; } = 0;
-        /// <summary>
-        /// 무효화 가능 여부
-        /// </summary>
-        public bool CanInvalidate { get; set; } = true;
-        /// <summary>
-        /// 무효화 여부
-        /// </summary>
-        public bool Invalidated
-        {
-            get => invalidated;
-            set
-            {
-                if (!value)
-                {
-                    invalidated = false;
-                    return;
-                }
-                if (!CanInvalidate || Disabled || invalidated || ResistedInvalidation) return;
-
-                if (IsOpened && cardData.CardType.ResistInvalidation(this))
-                    ResistedInvalidation = true;
-                else
-                    invalidated = true;
-            }
-        }
-        /// <summary>
-        /// 비활성화 여부
-        /// </summary>
+        private bool CanDrag => OwnerFieldCtrl is PlayerController player &&
+            !player.IsReadyPlanCard && PhaseManager.CurrentPhase == Phase.StrategyPlan;
         public bool Disabled
         {
-            get => disabled;
+            get => State.Disabled;
             set
             {
                 cardSprite.color = backgroundSprite.color = value ? Color.red : Color.white;
-                disabled = value;
+                State.Disabled = value;
             }
         }
-        /// <summary>
-        /// 꺾기 가능 여부
-        /// </summary>
-        public bool CanTurn { get; set; } = true;
 
         public FieldController OwnerFieldCtrl { get; private set; }
         public CardDeployment CurrentDeployment
         {
-            get => currentDeployment;
+            get => State.Deployment;
             set
             {
-                currentDeployment = value;
+                State.Deployment = value;
                 switch (value)
                 {
                     case CardDeployment.Placed:
@@ -129,26 +95,11 @@ namespace Card
         }
         public CardData CardData => cardData;
 
-        private void Awake()
-        {
-            PhaseEventBus.Subscribe(Phase.StrategyPlan, () => CanMove = true);
-            PhaseEventBus.Subscribe(Phase.Duel, () => CanMove = false);
-        }
-
         public void Initialize(CardData cardData, FieldController ownerFieldCtrl)
         {
             transform.DOKill();
+            State = new CardState();
             CopySource = null;
-            ResistedInvalidation = false;
-            InvalidatedAttack = false;
-            StabBuff = 0;
-            DamageBuff = 0;
-            DamageDebuff = 0;
-            CanInvalidate = true;
-            Invalidated = false;
-            disabled = false;
-            CanTurn = true;
-            currentDeployment = CardDeployment.Placed;
             CurrentStrategyPlan = null;
             OwnerFieldCtrl = ownerFieldCtrl;
             Reveal(cardData);
@@ -162,6 +113,8 @@ namespace Card
         public void Reveal(CardData data)
         {
             cardData = data;
+            if (data != null)
+                State.Reveal(data.ThisCardCode, data.Attack, data.GuardPoint, data.Damage);
             cardSprite.sprite = data == null ? null : data.CardSprite;
         }
 
@@ -175,6 +128,7 @@ namespace Card
             if (CurrentDeployment != CardDeployment.Placed || cardData == null || Disabled || Invalidated) return;
 
             CurrentDeployment = CardDeployment.Opened;
+            DuelDisplay.Log($"[{OwnerFieldCtrl.DisplayName}] {DuelDisplay.CardName(this)} 공개");
             PlanCard opponent = OwnerFieldCtrl.OpponentField.CurrentCard;
 
             // 후공의 카드가 공개된 뒤 선공의 지속 효과와 가드를 먼저 판정한다.
@@ -190,9 +144,23 @@ namespace Card
         {
             if (!IsOpened || opponent.Invalidated || opponent.Disabled) return;
 
-            bool isAttack = opponent.IsActiveAttack;
-            cardData.CardType.Match(this, opponent);
-            if (isAttack && opponent.Invalidated) InvalidatedAttack = true;
+            bool guard = DuelResolver.HasGuardPoint(State, opponent.State);
+            int reduction = opponent.DamageDebuff;
+            bool resisted = opponent.ResistedInvalidation;
+            DuelResolver.Match(State, opponent.State, opponent.OwnerFieldCtrl.PostureCtrl.CurrentPosture);
+
+            if (guard)
+                DuelDisplay.Log($"[가드] {DuelDisplay.CardName(this)} 가드 포인트 발동");
+            if (opponent.Invalidated)
+            {
+                DuelDisplay.Log($"[무효] {DuelDisplay.CardName(this)} → {DuelDisplay.CardName(opponent)}");
+                if (State.Code == CardData.CardCode.Boudun && opponent.CurrentDeployment == CardDeployment.Turned)
+                    opponent.OwnerFieldCtrl.PostureCtrl.UndoPosture();
+            }
+            if (!resisted && opponent.ResistedInvalidation)
+                DuelDisplay.Log($"[저항] {DuelDisplay.CardName(opponent)} 무효화 저항");
+            if (opponent.DamageDebuff > reduction && opponent.State.Code != CardData.CardCode.Jonhau)
+                DuelDisplay.Log($"[약화] {DuelDisplay.CardName(this)} • 상대 피해 -2");
         }
 
         public void Turn()
@@ -200,12 +168,14 @@ namespace Card
             if (CurrentDeployment != CardDeployment.Placed || Disabled || !CanTurn) return;
 
             CurrentDeployment = CardDeployment.Turned;
+            DuelDisplay.Log($"[{OwnerFieldCtrl.DisplayName}] 카드 꺾기");
             OwnerFieldCtrl.PostureCtrl.SelectTurnPosture();
         }
 
         public void Disable()
         {
             CurrentDeployment = CardDeployment.Disabled;
+            DuelDisplay.Log($"[{OwnerFieldCtrl.DisplayName}] 비활성화된 카드 사용");
             Disabled = true;
         }
 
@@ -305,14 +275,5 @@ namespace Card
         Opened,
         Turned,
         Disabled,
-    }
-
-    public enum CardActionType
-    {
-        Open,
-        Turn,
-        ClashStart,
-        Clash,
-        ClashEnd,
     }
 }

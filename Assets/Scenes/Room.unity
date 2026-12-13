@@ -454,7 +454,6 @@ GameObject:
   m_Component:
   - component: {fileID: 121725172}
   - component: {fileID: 121725173}
-  - component: {fileID: 121725174}
   m_Layer: 0
   m_Name: Opponent Field
   m_TagString: Untagged
@@ -502,19 +501,6 @@ MonoBehaviour:
   postureCtrl: {fileID: 1520016401}
   deck: {fileID: 1730344086}
   dust: {fileID: 720689941}
---- !u!114 &121725174
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 121725171}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7e82aa03068ed414fb693eab2a1c6fa7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  soloPostureCtrl: {fileID: 0}
 --- !u!1 &151812236
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,5 +1,4 @@
 using ExitGames.Client.Photon;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,16 +15,14 @@ namespace Room
 
         private void Awake()
         {
-            if (!objectPoolList.ContainsKey(poolName))
-            {
-                objectPoolList.Add(poolName, this);
-            }
-            else
-            {
-                objectPoolList[poolName] = this;
-            }
+            objectPoolList[poolName] = this;
         }
 
+        private void OnDestroy()
+        {
+            if (objectPoolList.TryGetValue(poolName, out ObjectPool pool) && pool == this)
+                objectPoolList.Remove(poolName);
+        }
 
         public static GameObject GetObject(string poolName, Transform parent = null)
         {

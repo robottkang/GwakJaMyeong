@@ -28,12 +28,18 @@ namespace Room
         private void Update()
         {
             if (!isSelecting || selectionFrame == Time.frameCount || PhaseManager.CurrentPhase != Phase.Duel || !Input.GetMouseButtonUp(0)) return;
-            if (!Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo)) return;
+            if (UI.DuelDisplay.IsPointerOverControls) return;
+            if (UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() == true) return;
 
-            float angle = Vector3.SignedAngle(Vector3.forward, hitInfo.point - transform.position, Vector3.up);
-            if (Mathf.Abs(angle) <= 90f && CanOpen)
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            Plane board = new(Vector3.up, transform.position);
+            if (!board.Raycast(ray, out float distance)) return;
+
+            Vector3 point = ray.GetPoint(distance);
+            const float selectionRadius = 1f;
+            if (Vector3.Distance(point, opening.transform.position) <= selectionRadius)
                 Deploy(CardDeployment.Opened);
-            else if (CanTurn && (!CanOpen || Mathf.Abs(angle) > 90f))
+            else if (Vector3.Distance(point, turning.transform.position) <= selectionRadius)
                 Deploy(CardDeployment.Turned);
         }
 
@@ -44,17 +50,30 @@ namespace Room
             transform.position = planCard.CurrentStrategyPlan.transform.position;
             opening.SetActive(planCard.CanOpen(PlayerController.Instance.PostureCtrl.CurrentPosture));
             turning.SetActive(!planCard.Disabled && planCard.CanTurn);
-            if (!CanOpen && !CanTurn) Deploy(CardDeployment.Disabled);
+            if (CanOpen) return;
+
+            if (CanTurn)
+            {
+                UI.DuelDisplay.Feedback("현재 자세에서는 공개할 수 없어 카드를 꺾습니다.");
+                Deploy(CardDeployment.Turned);
+            }
+            else
+            {
+                UI.DuelDisplay.Feedback(planCard.Disabled ? "비활성화된 카드입니다." : "공개와 꺾기를 모두 할 수 없습니다.");
+                Deploy(CardDeployment.Disabled);
+            }
         }
 
         public void Deploy(CardDeployment deployment)
         {
-            if (!isSelecting) return;
+            if (!isSelecting || deployment == CardDeployment.Placed) return;
             PlanCard planCard = CurrentStrategyPlan.FirstPlacedPlanCard;
-            if (deployment == CardDeployment.Opened && !CanOpen) return;
-            if (deployment == CardDeployment.Turned && !CanTurn) return;
-            if (deployment == CardDeployment.Disabled && (CanOpen || CanTurn)) return;
-            if (deployment == CardDeployment.Placed) return;
+            deployment = DuelResolver.ChooseDeployment(CanOpen, CanTurn, deployment);
+            if (deployment == CardDeployment.Placed)
+            {
+                UI.DuelDisplay.Feedback("상대 카드의 효과로 꺾을 수 없습니다. 공개를 선택하세요.");
+                return;
+            }
 
             InactivateOptions();
             switch (deployment)

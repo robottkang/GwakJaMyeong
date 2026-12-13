@@ -20,6 +20,11 @@ namespace Room
             Instance = this;
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
         public void AddCard(CardData cardData)
         {
             var cardObject = ObjectPool.GetObject(handPoolName, transform);

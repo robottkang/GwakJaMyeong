@@ -1,6 +1,5 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
+using Room;
 using UnityEngine;
 using DG.Tweening;
 
@@ -8,15 +7,20 @@ namespace Card.Posture
 {
     public class PostureCard : MonoBehaviour
     {
-        private PostureType currentPosture = PostureType.VomTag;
+        private FieldState field = new();
+
+        public void Bind(FieldState state)
+        {
+            field = state;
+        }
+
         public PostureType CurrentPosture
         {
-            get => currentPosture;
+            get => field.Posture;
             set
             {
-                currentPosture = value;
-
-                RotatePosture(currentPosture);
+                field.Posture = value;
+                RotatePosture(value);
             }
         }
 

@@ -12,7 +12,7 @@ namespace Room
         protected PostureCard postureCard;
         [SerializeField]
         [UnityEngine.Serialization.FormerlySerializedAs("ochs_attack")]
-        protected Card.CardData ochsAttack;
+        protected CardData ochsAttack;
         protected PostureType prevPosture = PostureType.None;
         [SerializeField, ReadOnly()]
         protected bool isPostureChanging = false;
@@ -34,10 +34,7 @@ namespace Room
 
         public void SelectPosture(PostureType availablePosture = allPostures)
         {
-            availablePostures = availablePosture & allPostures;
-            if (CurrentPosture == PostureType.Pflug)
-                availablePostures &= ~PostureType.Pflug;
-
+            availablePostures = DuelResolver.AvailablePostures(CurrentPosture, availablePosture);
             isPostureChanging = availablePostures != PostureType.None;
             if (CanChoose(availablePostures))
                 ChangePosture(availablePostures);
@@ -56,6 +53,7 @@ namespace Room
         {
             prevPosture = CurrentPosture;
             postureCard.CurrentPosture = posture;
+            UI.DuelDisplay.Log($"[{Owner.DisplayName}] 자세 • {UI.DuelDisplay.PostureName(posture)}");
             if (isTurning && posture == PostureType.Ochs)
                 PlaceOchsAttack(Owner);
 
@@ -81,10 +79,7 @@ namespace Room
         {
             PlanCard ochsCard = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
             ochsCard.Initialize(ochsAttack, targetField);
-            ochsCard.CanInvalidate = targetField.CurrentCard.CanInvalidate;
-            ochsCard.DamageBuff = targetField.CurrentCard.DamageBuff;
-            ochsCard.DamageDebuff = targetField.CurrentCard.DamageDebuff;
-            ochsCard.StabBuff = targetField.CurrentCard.StabBuff;
+            ochsCard.State.CopyModifiers(targetField.CurrentCard.State);
             targetField.PlaceCard(ochsCard.gameObject);
             ochsCard.CurrentDeployment = CardDeployment.Turned;
 

@@ -8,29 +8,15 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
-public class DuelRulesTests
+public abstract class RoomTest
 {
-    [UnitySetUp]
-    public IEnumerator OpenRoom()
-    {
-        yield return new EnterPlayMode();
-        AsyncOperation loading = SceneManager.LoadSceneAsync("Room");
-        while (!loading.isDone) yield return null;
-        yield return null;
-    }
-
     [UnityTearDown]
     public IEnumerator CloseRoom()
     {
         yield return new ExitPlayMode();
     }
 
-    private void SetSlot(int index)
-    {
-        typeof(DuelManager).GetProperty(nameof(DuelManager.StrategyPlanOrder)).SetValue(null, index);
-    }
-
-    private PlanCard PlaceCard(FieldController field, CardData.CardCode? code, int? slot = null)
+    protected PlanCard PlaceCard(FieldController field, CardData.CardCode? code, int? slot = null)
     {
         GameObject obj = ObjectPool.GetObject("Card Pool");
         PlanCard card = obj.GetComponent<PlanCard>();
@@ -41,6 +27,23 @@ public class DuelRulesTests
 
         field.StrategyPlans[slot ?? DuelManager.StrategyPlanOrder].PlaceCard(obj);
         return card;
+    }
+}
+
+public class DuelRulesTests : RoomTest
+{
+    [UnitySetUp]
+    public IEnumerator OpenRoom()
+    {
+        yield return new EnterPlayMode();
+        AsyncOperation loading = SceneManager.LoadSceneAsync("Room");
+        while (!loading.isDone) yield return null;
+        yield return null;
+    }
+
+    private void SetSlot(int index)
+    {
+        DuelManager.Instance.State.StrategyPlanOrder = index;
     }
 
     [Test]
@@ -76,36 +79,6 @@ public class DuelRulesTests
         Assert.AreEqual(invalidated, attack.Invalidated);
         Assert.IsFalse(response.Invalidated);
         response.Clash().GetAwaiter().GetResult();
-    }
-
-    [UnityTest]
-    public IEnumerator SecondAttackDisablesJohnhootBeforeItsActionEffect()
-    {
-        PlayerController player = PlayerController.Instance;
-        OpponentController opponent = OpponentController.Instance;
-        player.PostureCtrl.PostureCard.CurrentPosture = PostureType.Alber;
-        opponent.PostureCtrl.PostureCard.CurrentPosture = PostureType.Ochs;
-        PlanCard action = PlaceCard(player, CardData.CardCode.Johnhoot);
-        PlanCard next = PlaceCard(player, CardData.CardCode.Jonhau, 1);
-        PlanCard attack = PlaceCard(opponent, CardData.CardCode.Rangote);
-        action.Open();
-        attack.Open();
-
-        UniTask clash = DuelManager.Instance.ResolveClash(action, attack);
-        for (int i = 0; i < 60 && !clash.Status.IsCompleted(); i++)
-        {
-            if (opponent.PostureCtrl.IsPostureChanging)
-                opponent.PostureCtrl.ChangePosture(PostureType.Ochs);
-            yield return null;
-        }
-        Assert.IsTrue(clash.Status.IsCompleted(), "Timed out waiting for clash resolution");
-        clash.GetAwaiter().GetResult();
-
-        Assert.AreEqual(8, player.Hp);
-        Assert.IsTrue(action.Disabled);
-        Assert.AreEqual(PostureType.Alber, player.PostureCtrl.CurrentPosture);
-        Assert.AreEqual(0, next.DamageBuff);
-        Assert.IsTrue(next.CanInvalidate);
     }
 
     [Test]
@@ -289,26 +262,6 @@ public class DuelRulesTests
         Assert.IsFalse(player.PostureCtrl.IsPostureChanging);
     }
 
-    [UnityTest]
-    public IEnumerator AbortingDuringPostureSelectionCancelsTheWait()
-    {
-        DuelManager duel = DuelManager.Instance;
-        PostureController posture = PlayerController.Instance.PostureCtrl;
-        posture.SelectPosture();
-        UniTask<bool> wait = duel.WaitForPostures().SuppressCancellationThrow();
-        Assert.IsFalse(wait.Status.IsCompleted());
-
-        duel.AbortGame("Match stopped.", false);
-        for (int i = 0; i < 60 && !wait.Status.IsCompleted(); i++)
-            yield return null;
-
-        Assert.IsTrue(wait.Status.IsCompleted(), "Timed out waiting for cancellation");
-        Assert.IsTrue(wait.GetAwaiter().GetResult());
-        Assert.IsFalse(posture.IsPostureChanging);
-        Assert.IsTrue(duel.HasGameEnded);
-        Assert.AreEqual(Phase.GameOver, PhaseManager.CurrentPhase);
-    }
-
     [Test]
     public void DupliarenCannotCopyAnAttackFromTheWrongPosture()
     {
@@ -346,9 +299,101 @@ public class DuelRulesTests
         Assert.IsTrue(previous.Disabled);
     }
 
+    [Test]
+    public void LethalDamageEndsGameOnceAndStopsLaterDamageAndPhases()
+    {
+        DuelManager duel = DuelManager.Instance;
+        int losses = 0;
+        int wins = 0;
+        duel.OnLose.AddListener(() => losses++);
+        duel.OnWin.AddListener(() => wins++);
+        PlayerController.Instance.ApplyDamage(10);
+        OpponentController.Instance.ApplyDamage(10);
+        duel.EndGame(PlayerController.Instance);
+        PhaseManager.ChangeNextPhase();
+
+        Assert.AreEqual(1, losses);
+        Assert.AreEqual(0, wins);
+        Assert.AreEqual(10, OpponentController.Instance.Hp);
+        Assert.AreEqual(Phase.GameOver, PhaseManager.CurrentPhase);
+    }
+}
+
+// Unity Test Framework 1.1에서 코루틴마다 직접 플레이 모드에 진입해야 연속 실행 시 본문을 건너뛰지 않는다.
+public class DuelFlowTests : RoomTest
+{
+    private int results;
+
+    private class LobbyRoom : Photon.Realtime.RoomInfo
+    {
+        public LobbyRoom(string name) : base(name, new ExitGames.Client.Photon.Hashtable()) { }
+    }
+
+    [UnityTest]
+    public IEnumerator SecondAttackDisablesJohnhootBeforeItsActionEffect()
+    {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Room");
+        yield return null;
+
+        PlayerController player = PlayerController.Instance;
+        OpponentController opponent = OpponentController.Instance;
+        player.PostureCtrl.PostureCard.CurrentPosture = PostureType.Alber;
+        opponent.PostureCtrl.PostureCard.CurrentPosture = PostureType.Ochs;
+        PlanCard action = PlaceCard(player, CardData.CardCode.Johnhoot);
+        PlanCard next = PlaceCard(player, CardData.CardCode.Jonhau, 1);
+        PlanCard attack = PlaceCard(opponent, CardData.CardCode.Rangote);
+        action.Open();
+        attack.Open();
+
+        UniTask clash = DuelManager.Instance.ResolveClash(action, attack);
+        for (int i = 0; i < 60 && !clash.Status.IsCompleted(); i++)
+        {
+            if (opponent.PostureCtrl.IsPostureChanging)
+                opponent.PostureCtrl.ChangePosture(PostureType.Ochs);
+            yield return null;
+        }
+        Assert.IsTrue(clash.Status.IsCompleted(), "Timed out waiting for clash resolution");
+        clash.GetAwaiter().GetResult();
+
+        Assert.AreEqual(8, player.Hp);
+        Assert.IsTrue(action.Disabled);
+        Assert.AreEqual(PostureType.Alber, player.PostureCtrl.CurrentPosture);
+        Assert.AreEqual(0, next.DamageBuff);
+        Assert.IsTrue(next.CanInvalidate);
+    }
+
+    [UnityTest]
+    public IEnumerator AbortingDuringPostureSelectionCancelsTheWait()
+    {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Room");
+        yield return null;
+
+        DuelManager duel = DuelManager.Instance;
+        PostureController posture = PlayerController.Instance.PostureCtrl;
+        posture.SelectPosture();
+        UniTask<bool> wait = duel.WaitForPostures().SuppressCancellationThrow();
+        Assert.IsFalse(wait.Status.IsCompleted());
+
+        duel.AbortGame("Match stopped.", false);
+        for (int i = 0; i < 60 && !wait.Status.IsCompleted(); i++)
+            yield return null;
+
+        Assert.IsTrue(wait.Status.IsCompleted(), "Timed out waiting for cancellation");
+        Assert.IsTrue(wait.GetAwaiter().GetResult());
+        Assert.IsFalse(posture.IsPostureChanging);
+        Assert.IsTrue(duel.HasGameEnded);
+        Assert.AreEqual(Phase.GameOver, PhaseManager.CurrentPhase);
+    }
+
     [UnityTest]
     public IEnumerator ThreeClashesWithDupliarenReturnTheOriginalCardsToDust()
     {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Room");
+        yield return null;
+
         PlayerController player = PlayerController.Instance;
         OpponentController opponent = OpponentController.Instance;
         var deck = new System.Collections.Generic.List<CardData>(AssetDatabase.Instance.CardsData);
@@ -415,8 +460,12 @@ public class DuelRulesTests
     [UnityTest]
     public IEnumerator TimeoutStopsTheDuelWithoutAwardingAWin()
     {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Room");
+        yield return null;
+
         DuelManager duel = DuelManager.Instance;
-        int results = 0;
+        results = 0;
         duel.OnWin.AddListener(() => results++);
         duel.OnLose.AddListener(() => results++);
         UniTask<bool> wait = duel.WaitFor(() => false).SuppressCancellationThrow();
@@ -430,14 +479,13 @@ public class DuelRulesTests
         Assert.AreEqual(Phase.GameOver, PhaseManager.CurrentPhase);
     }
 
-    private class LobbyRoom : Photon.Realtime.RoomInfo
-    {
-        public LobbyRoom(string name) : base(name, new ExitGames.Client.Photon.Hashtable()) { }
-    }
-
     [UnityTest]
     public IEnumerator RoomListKeepsUnchangedRoomsAndFiltersByName()
     {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Room");
+        yield return null;
+
         AsyncOperation loading = SceneManager.LoadSceneAsync("Lobby");
         while (!loading.isDone) yield return null;
         yield return null;
@@ -462,24 +510,5 @@ public class DuelRulesTests
         search.text = string.Empty;
         lobby.SearchRoom(search);
         Assert.AreEqual(1, Object.FindObjectsOfType<Lobby.RoomItem>().Length);
-    }
-
-    [Test]
-    public void LethalDamageEndsGameOnceAndStopsLaterDamageAndPhases()
-    {
-        DuelManager duel = DuelManager.Instance;
-        int losses = 0;
-        int wins = 0;
-        duel.OnLose.AddListener(() => losses++);
-        duel.OnWin.AddListener(() => wins++);
-        PlayerController.Instance.ApplyDamage(10);
-        OpponentController.Instance.ApplyDamage(10);
-        duel.EndGame(PlayerController.Instance);
-        PhaseManager.ChangeNextPhase();
-
-        Assert.AreEqual(1, losses);
-        Assert.AreEqual(0, wins);
-        Assert.AreEqual(10, OpponentController.Instance.Hp);
-        Assert.AreEqual(Phase.GameOver, PhaseManager.CurrentPhase);
     }
 }

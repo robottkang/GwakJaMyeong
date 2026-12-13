@@ -31,6 +31,7 @@ namespace Room
             {
                 if (deck.LastCardIndex < 0)
                 {
+                    UI.DuelDisplay.ClearDiscards();
                     dust.DrawCard(9);
                     deck.StackCard(9);
                 }
@@ -40,7 +41,11 @@ namespace Room
 
             PhaseEventBus.Subscribe(Phase.End, () =>
             {
-                foreach (var plan in StrategyPlans) plan.ClearStrategyPlan();
+                foreach (var plan in StrategyPlans)
+                {
+                    UI.DuelDisplay.RecordDiscard(plan.FirstPlacedPlanCard);
+                    plan.ClearStrategyPlan();
+                }
                 dust.StackCard(3);
             });
         }
@@ -57,6 +62,7 @@ namespace Room
         private void OnDestroy()
         {
             PhotonNetwork.RemoveCallbackTarget(this);
+            if (Instance == this) Instance = null;
         }
 
         public void OnPlayerEnteredRoom(Player newPlayer)
@@ -86,7 +92,6 @@ namespace Room
                 GameObject obj = ObjectPool.GetObject("Card Pool");
                 PlanCard card = obj.GetComponent<PlanCard>();
                 card.Initialize(null, this);
-                card.CanMove = false;
                 plan.PlaceCard(obj);
             }
 

@@ -1,52 +1,13 @@
 using Card.Posture;
 using Room;
+using Room.UI;
 
 namespace Card.Types
 {
     // 효과 객체는 카드 종류별로 공유한다. 합마다 달라지는 상태는 PlanCard에 둔다.
     public abstract class CardAction : ICardAction
     {
-        public void Invalidate(PlanCard targetCard)
-        {
-            targetCard.Invalidated = true;
-        }
-
-        public void Disable(PlanCard targetCard)
-        {
-            targetCard.Disabled = true;
-        }
-
-        public bool IsPostureValid(PlanCard ownerCard)
-        {
-            return ownerCard.CardData.CanOpen(ownerCard.OwnerFieldCtrl.PostureCtrl.CurrentPosture);
-        }
-
-        public bool CheckGuardPoint(PlanCard guardCard, PlanCard opponentCard)
-        {
-            return guardCard.IsOpened && opponentCard.IsActiveAttack &&
-                opponentCard.CardData.Attack != CardData.AttackType.None &&
-                guardCard.CardData.GuardPoint.HasFlag(opponentCard.CardData.Attack);
-        }
-
         public virtual void Open(FieldController owner, FieldController opponent) { }
-
-        public virtual void Match(PlanCard ownerCard, PlanCard opponentCard)
-        {
-            if (CheckGuardPoint(ownerCard, opponentCard))
-                Invalidate(opponentCard);
-        }
-
-        public virtual bool ResistInvalidation(PlanCard card) => false;
-
-        public void Turn(FieldController owner)
-        {
-            owner.PostureCtrl.SelectTurnPosture();
-        }
-
-        public void Disable(FieldController owner)
-        {
-            Disable(owner.CurrentCard);
-        }
 
         public virtual void ClashStart(FieldController owner, FieldController opponent)
         {
@@ -63,7 +24,9 @@ namespace Card.Types
             if (other.CurrentDeployment == CardDeployment.Opened &&
                 other.CardData.ThisCardCode == owner.CurrentCard.CardData.ThisCardCode)
             {
-                Invalidate(owner.CurrentCard);
+                DuelResolver.Invalidate(owner.CurrentCard.State);
+                string result = owner.CurrentCard.Invalidated ? "무효" : "저항";
+                DuelDisplay.Log($"[{owner.DisplayName}] 같은 카드 • {DuelDisplay.CardName(owner.CurrentCard)} {result}");
             }
         }
 
@@ -78,28 +41,27 @@ namespace Card.Types
         {
             if (!ownerCard.IsActiveAttack || DuelManager.Instance.HasGameEnded || DuelManager.Instance.HasLethalDamage) return;
 
-            int damage = CalculateDamage(ownerCard, targetCard);
+            int damage = DuelResolver.CalculateDamage(ownerCard.State, targetField.PostureCtrl.CurrentPosture);
+            string name = ownerCard.State.Code == CardData.CardCode.OchsAttack ? "공격 옥스" : DuelDisplay.CardName(ownerCard);
+            DuelDisplay.Log($"[{ownerField.DisplayName}] {name} 피해 {ownerCard.CardData.Damage} → {damage}");
             if (damage <= 0) return;
 
             targetField.ApplyDamage(damage);
             if (DuelManager.Instance.HasGameEnded || DuelManager.Instance.HasLethalDamage) return;
 
-            if (targetCard.IsOpened && targetCard.CardData.CardType is Shulschel)
+            int reflectedDamage = DuelResolver.ReflectedDamage(targetCard.State, damage);
+            if (reflectedDamage > 0)
             {
-                ownerField.ApplyDamage(Shulschel.reflectingDamage);
+                DuelDisplay.Log($"[반사] {DuelDisplay.CardName(targetCard)} 피해 {reflectedDamage}");
+                ownerField.ApplyDamage(reflectedDamage);
                 if (DuelManager.Instance.HasGameEnded || DuelManager.Instance.HasLethalDamage) return;
             }
 
-            Disable(targetCard);
+            targetCard.Disabled = true;
+            DuelDisplay.Log($"[{targetField.DisplayName}] 피해로 이번 카드 비활성화");
             PostureType finishingPosture = ownerCard.CardData.FinishingPosture;
             if (finishingPosture != PostureType.None)
                 ownerField.PostureCtrl.SelectPosture(finishingPosture);
-        }
-
-        protected virtual int CalculateDamage(PlanCard attackCard, PlanCard guardCard)
-        {
-            bool isOpponentPflug = guardCard.OwnerFieldCtrl.PostureCtrl.CurrentPosture == PostureType.Pflug;
-            return attackCard.ModifiedDamage - (isOpponentPflug ? 1 : 0);
         }
     }
 
@@ -108,16 +70,7 @@ namespace Card.Types
     /// <summary>
     /// 무효화되는 대신 피해를 2 증가시킨다.
     /// </summary>
-    public class Duhbacel : AttackCard
-    {
-        public const int extraDamage = 2;
-
-        public override bool ResistInvalidation(PlanCard card)
-        {
-            card.DamageBuff += extraDamage;
-            return true;
-        }
-    }
+    public class Duhbacel : AttackCard { }
 
     /// <summary>
     /// 상대의 꺾기를 막고, 사용 조건을 만족한 이전 구상 카드를 복사한다.
@@ -127,20 +80,23 @@ namespace Card.Types
         public override void Open(FieldController owner, FieldController opponent)
         {
             opponent.CurrentCard.CanTurn = false;
+            DuelDisplay.Log($"[{opponent.DisplayName}] 이번 합 꺾기 금지");
 
             int order = DuelManager.StrategyPlanOrder;
             if (order == 0) return;
 
             PlanCard original = owner.CurrentCard;
             CardData source = original.CopySource ?? owner.StrategyPlans[order - 1].FirstPlacedPlanCard?.CardData;
-            if (source == null || source.CardType is Dupliaren || !source.CanOpen(owner.PostureCtrl.CurrentPosture)) return;
+            if (source == null || !DuelResolver.CanCopy(source.ThisCardCode, source.CanOpen(owner.PostureCtrl.CurrentPosture)))
+            {
+                DuelDisplay.Log($"[{owner.DisplayName}] 복사할 수 있는 이전 카드 없음");
+                return;
+            }
 
             PlanCard copy = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
             copy.Initialize(source, owner);
-            copy.DamageBuff = original.DamageBuff;
-            copy.DamageDebuff = original.DamageDebuff;
-            copy.StabBuff = original.StabBuff;
-            copy.CanInvalidate = original.CanInvalidate;
+            copy.State.CopyModifiers(original.State);
+            DuelDisplay.Log($"[{owner.DisplayName}] 이전 구상 카드 복사");
             owner.PlaceCard(copy.gameObject);
             copy.Open();
         }
@@ -156,9 +112,8 @@ namespace Card.Types
         public override void Open(FieldController owner, FieldController opponent)
         {
             opponent.CurrentCard.CanTurn = false;
+            DuelDisplay.Log($"[{opponent.DisplayName}] 이번 합 꺾기 금지");
         }
-
-        public override bool ResistInvalidation(PlanCard card) => true;
 
         public override void Clash(FieldController owner, FieldController opponent)
         {
@@ -172,20 +127,6 @@ namespace Card.Types
     /// </summary>
     public class Boudun : ActionCard
     {
-        public override void Match(PlanCard ownerCard, PlanCard opponentCard)
-        {
-            if (opponentCard.CurrentDeployment == CardDeployment.Turned)
-            {
-                Invalidate(opponentCard);
-                if (opponentCard.Invalidated)
-                    opponentCard.OwnerFieldCtrl.PostureCtrl.UndoPosture();
-            }
-            else if (opponentCard.IsOpened && opponentCard.CardData.CardType is ActionCard)
-            {
-                Invalidate(opponentCard);
-            }
-        }
-
         public override void Clash(FieldController owner, FieldController opponent)
         {
             owner.PostureCtrl.SelectPosture();
@@ -197,15 +138,7 @@ namespace Card.Types
         }
     }
 
-    public class Shaitelhau : AttackCard
-    {
-        public override void Match(PlanCard ownerCard, PlanCard opponentCard)
-        {
-            if (opponentCard.IsActiveAttack && opponentCard.CardData.Attack == CardData.AttackType.UpwardCut)
-                Invalidate(opponentCard);
-            base.Match(ownerCard, opponentCard);
-        }
-    }
+    public class Shaitelhau : AttackCard { }
 
     public class Shilhau : AttackCard { }
 
@@ -214,13 +147,13 @@ namespace Card.Types
     /// </summary>
     public class Shulschel : ActionCard
     {
-        public const int reflectingDamage = 1;
-
         public override void Open(FieldController owner, FieldController opponent)
         {
             owner.PostureCtrl.ChangePosture(PostureType.Pflug);
             PlanCard next = owner.CurrentCard.NextCard;
-            if (next != null) next.StabBuff += 2;
+            if (next == null) return;
+            next.StabBuff += 2;
+            DuelDisplay.Log($"[{owner.DisplayName}] 다음 찌르기 피해 +2");
         }
     }
 
@@ -230,29 +163,17 @@ namespace Card.Types
         {
             PlanCard next = owner.CurrentCard.NextCard;
             if (!owner.CurrentCard.InvalidatedAttack && next != null)
-                Disable(next);
+            {
+                next.Disabled = true;
+                DuelDisplay.Log($"[{next.OwnerFieldCtrl.DisplayName}] 다음 구상 카드 비활성화");
+            }
         }
     }
 
-    public class Jonhau : AttackCard
-    {
-        protected override int CalculateDamage(PlanCard attackCard, PlanCard guardCard)
-        {
-            return attackCard.CardData.Damage + attackCard.DamageBuff;
-        }
-    }
+    public class Jonhau : AttackCard { }
 
     public class Johnhoot : ActionCard
     {
-        public override void Match(PlanCard ownerCard, PlanCard opponentCard)
-        {
-            if (!opponentCard.IsActiveAttack) return;
-
-            CardData.AttackType attack = opponentCard.CardData.Attack;
-            if (attack == CardData.AttackType.UpwardCut || attack == CardData.AttackType.DownwardCut)
-                opponentCard.DamageDebuff += 2;
-        }
-
         public override void Clash(FieldController owner, FieldController opponent)
         {
             owner.PostureCtrl.ChangePosture(PostureType.VomTag);
@@ -262,32 +183,22 @@ namespace Card.Types
 
             next.CanInvalidate = false;
             next.DamageBuff += 1;
+            DuelDisplay.Log($"[{owner.DisplayName}] 다음 카드 무효화 방지, 피해 +1");
         }
     }
 
-    public class Zverkhau : AttackCard
-    {
-        public override void Match(PlanCard ownerCard, PlanCard opponentCard)
-        {
-            if (opponentCard.IsActiveAttack && opponentCard.OwnerFieldCtrl.PostureCtrl.CurrentPosture == PostureType.VomTag)
-                Invalidate(opponentCard);
-            base.Match(ownerCard, opponentCard);
-        }
-    }
+    public class Zverkhau : AttackCard { }
 
     public class Krumphau : ActionCard
     {
-        public override void Match(PlanCard ownerCard, PlanCard opponentCard)
-        {
-            if (opponentCard.IsActiveAttack && opponentCard.ModifiedDamage <= 2)
-                Invalidate(opponentCard);
-        }
-
         public override void Clash(FieldController owner, FieldController opponent)
         {
             PlanCard next = opponent.CurrentCard.NextCard;
             if (owner.CurrentCard.InvalidatedAttack && next != null)
-                Disable(next);
+            {
+                next.Disabled = true;
+                DuelDisplay.Log($"[{next.OwnerFieldCtrl.DisplayName}] 다음 구상 카드 비활성화");
+            }
         }
     }
 
@@ -299,6 +210,7 @@ namespace Card.Types
 
             opponent.PostureCtrl.ChangePosture(PostureType.Alber);
             DuelManager.SetPlayerActionToken(owner.SelfUserType);
+            DuelDisplay.Log($"[{owner.DisplayName}] 다음 합 선공");
         }
     }
 

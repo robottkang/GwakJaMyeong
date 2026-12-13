@@ -19,6 +19,11 @@ namespace Room
             Instance = this;
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
         private PlanCommitment commitment;
 
         public bool SendPlanCards()

@@ -14,12 +14,13 @@ namespace Room.UI
             playerTurnDisplay.SetActive(false);
             opponentTurnDisplay.SetActive(false);
 
-            DuelManager.OnActionTokenChanged.AddListener(DisplayToken);
+            DuelManager.Instance.OnActionTokenChanged.AddListener(DisplayToken);
         }
 
         private void OnDestroy()
         {
-            DuelManager.OnActionTokenChanged.RemoveListener(DisplayToken);
+            if (DuelManager.Instance != null)
+                DuelManager.Instance.OnActionTokenChanged.RemoveListener(DisplayToken);
         }
 
         private void DisplayToken(UserType token)

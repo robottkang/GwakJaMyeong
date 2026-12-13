@@ -28,7 +28,6 @@ namespace Card
             {
                 PlanCard planCard = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
                 planCard.Initialize(CardData, PlayerController.Instance);
-                planCard.CanMove = true;
                 strategyPlan.PlaceCard(planCard.gameObject);
                 ObjectPool.ReturnObject("Hand Pool", gameObject);
             }

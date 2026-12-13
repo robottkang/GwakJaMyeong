@@ -7,23 +7,22 @@ namespace Room
 {
     public class PhaseManager : MonoBehaviour
     {
-        private static Phase currentPhase = Phase.PreGame;
-        private static int turnCount = 1;
+        private static DuelState State => DuelManager.Instance.State;
 
         public static Phase CurrentPhase
         {
-            get => currentPhase;
+            get => DuelManager.Instance == null ? Phase.PreGame : State.CurrentPhase;
             set
             {
-                if (currentPhase == Phase.GameOver) return;
-                currentPhase = value;
+                if (State.CurrentPhase == Phase.GameOver) return;
+                State.CurrentPhase = value;
 #if UNITY_EDITOR
-                Debug.Log($"--- Current Phase: {currentPhase} ---");
+                Debug.Log($"--- Current Phase: {State.CurrentPhase} ---");
 #endif
-                PhaseEventBus.Publish(currentPhase);
+                PhaseEventBus.Publish(State.CurrentPhase);
                 if (value == Phase.End)
                 {
-                    turnCount++;
+                    State.TurnCount++;
                     CurrentPhase = Phase.Draw;
                 }
                 else if (value == Phase.Draw)
@@ -32,13 +31,11 @@ namespace Room
                 }
             }
         }
-        public static int TurnCount => turnCount;
+        public static int TurnCount => DuelManager.Instance == null ? 1 : State.TurnCount;
 
 
         private void Awake()
         {
-            currentPhase = Phase.PreGame;
-            turnCount = 1;
             PhaseEventBus.Subscribe(Phase.Opening, () => HandleOpeningPhase().Forget(HandleFailure));
             PhaseEventBus.Subscribe(Phase.StrategyPlan, () => StrategyPlanPhase().Forget(HandleFailure));
             PhaseEventBus.Subscribe(Phase.Duel, () => DuelPhase().Forget(HandleFailure));

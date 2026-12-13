@@ -21,40 +21,49 @@ namespace Room
         private readonly System.Threading.CancellationTokenSource ctsOnDestroy = new();
         private FieldController defeatedPlayer;
 
+        public DuelState State { get; } = new();
         public bool IsOnline { get; private set; }
         public bool HasLethalDamage => defeatedPlayer != null;
-        public bool HasGameEnded { get; private set; }
+        public bool HasGameEnded => State.HasGameEnded;
         [SerializeField]
         private Timer uiTimer = null;
         [field:SerializeField]
         public UnityEvent OnWin { get; private set; } = new();
         [field:SerializeField]
         public UnityEvent OnLose { get; private set; } = new();
-        [SerializeField, ReadOnly]
-        private static UserType actionToken = UserType.None;
-        public static UnityEvent<UserType> OnActionTokenChanged { get; } = new();
-        public static bool IsInDuel { get; private set; } = false;
-        public static int StrategyPlanOrder { get; private set; } = 0;
+        public UnityEvent<UserType> OnActionTokenChanged { get; } = new();
+        public static bool IsInDuel
+        {
+            get => Instance != null && Instance.State.IsInDuel;
+            private set => Instance.State.IsInDuel = value;
+        }
+        public static int StrategyPlanOrder
+        {
+            get => Instance == null ? 0 : Instance.State.StrategyPlanOrder;
+            private set => Instance.State.StrategyPlanOrder = value;
+        }
         public static UserType ActionToken
         {
-            get => actionToken;
+            get => Instance == null ? UserType.None : Instance.State.ActionToken;
             private set
             {
-                actionToken = value;
-                OnActionTokenChanged.Invoke(value);
+                Instance.State.ActionToken = value;
+                Instance.OnActionTokenChanged.Invoke(value);
             }
         }
 
         private void Awake()
         {
             Instance = this;
-            actionToken = UserType.None;
-            StrategyPlanOrder = 0;
-            IsInDuel = false;
             IsOnline = PhotonNetwork.InRoom;
 
             uiTimer.OnTimeout.AddListener(() => AbortGame("Time expired."));
             PhotonNetwork.AddCallbackTarget(this);
+        }
+
+        private void Start()
+        {
+            DuelDisplay.Create();
         }
 
         private void OnDestroy()
@@ -62,6 +71,8 @@ namespace Room
             PhotonNetwork.RemoveCallbackTarget(this);
             ctsOnDestroy.Cancel();
             ctsOnDestroy.Dispose();
+            OnActionTokenChanged.RemoveAllListeners();
+            if (Instance == this) Instance = null;
         }
 
         public static void ResetStrategyPlans()
@@ -125,6 +136,7 @@ namespace Room
                 FieldController first = ActionToken == PlayerController.Instance.SelfUserType ?
                     PlayerController.Instance : OpponentController.Instance;
                 FieldController second = first.OpponentField;
+                DuelDisplay.Log($"[{first.DisplayName}] 선공");
 
                 await DeployCard(first);
                 await DeployCard(second);
@@ -247,13 +259,13 @@ namespace Room
 
         private void StopDuel()
         {
-            HasGameEnded = true;
             IsInDuel = false;
             uiTimer.StopTimer();
             ctsOnDestroy.Cancel();
             PlayerController.Instance.PostureCtrl.CancelSelection();
             OpponentController.Instance.PostureCtrl.CancelSelection();
             PhaseManager.CurrentPhase = Phase.GameOver;
+            PhaseEventBus.Clear();
         }
 
         public void AbortGame(string message, bool notifyOpponent = true)

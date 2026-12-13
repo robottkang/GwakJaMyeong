@@ -20,6 +20,8 @@ namespace Room
         private void Update()
         {
             if (!isPostureChanging || selectionFrame == Time.frameCount || !Input.GetMouseButtonUp(0)) return;
+            if (UI.DuelDisplay.IsPointerOverControls) return;
+            if (UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() == true) return;
             if (!Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo,
                 Mathf.Infinity, LayerMask.GetMask("Board"))) return;
 

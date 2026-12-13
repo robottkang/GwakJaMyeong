@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 
@@ -16,12 +14,13 @@ namespace Room
         [SerializeField]
         protected PostureController postureCtrl;
 
-        protected int hp = 10;
+        private FieldState state = new();
 
         public static bool IsChangingAnyPosture => PlayerController.Instance.PostureCtrl.IsPostureChanging
             || OpponentController.Instance.PostureCtrl.IsPostureChanging;
 
-        public int Hp => hp;
+        public int Hp => state.Hp;
+        public string DisplayName => this is PlayerController ? "나" : "상대";
         public UserType SelfUserType => selfUserType;
         public PostureController PostureCtrl => postureCtrl;
         public StrategyPlan[] StrategyPlans => strategyPlans;
@@ -31,6 +30,8 @@ namespace Room
         public void SetUserType(UserType userType)
         {
             selfUserType = userType;
+            state = DuelManager.Instance.State.GetField(userType);
+            postureCtrl.PostureCard.Bind(state);
         }
 
         public Card.PlanCard GetCard(int index)
@@ -47,9 +48,11 @@ namespace Room
         {
             if (DuelManager.Instance.HasGameEnded || DuelManager.Instance.HasLethalDamage) return;
 
-            hp -= damage;
+            int before = Hp;
+            state.ApplyDamage(damage);
+            UI.DuelDisplay.Log($"[{DisplayName}] 체력 {before} → {Hp}");
 
-            if (hp <= 0)
+            if (Hp <= 0)
             {
                 DuelManager.Instance.OnLethalDamage(this);
             }
