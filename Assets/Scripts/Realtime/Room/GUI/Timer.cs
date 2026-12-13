@@ -6,7 +6,9 @@ namespace Room.UI
     public class Timer : MonoBehaviour
     {
         [SerializeField]
-        private TextMeshProUGUI timeText;
+        private TextMeshProUGUI timeText, messageText;
+        [SerializeField]
+        private GameObject countdown, interruption;
 
         private float endTime;
         private bool startsTimer = false;
@@ -23,6 +25,8 @@ namespace Room.UI
         public void StartTimer(float duration)
         {
             gameObject.SetActive(true);
+            interruption.SetActive(false);
+            countdown.SetActive(true);
             endTime = Time.realtimeSinceStartup + duration;
             startsTimer = true;
             timeText.text = Mathf.CeilToInt(duration).ToString();
@@ -39,13 +43,9 @@ namespace Room.UI
         {
             StopTimer();
             gameObject.SetActive(true);
-            RectTransform panel = (RectTransform)transform;
-            panel.SetAsLastSibling();
-            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
-            panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(520f, 90f);
-            timeText.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/NanumGothic SDF");
-            timeText.text = $"대전이 중단되었습니다. {message}\n나가기를 눌러 돌아가세요.";
+            countdown.SetActive(false);
+            interruption.SetActive(true);
+            messageText.text = $"대전이 중단되었습니다. {message}\n나가기를 눌러 돌아가세요.";
         }
     }
 }

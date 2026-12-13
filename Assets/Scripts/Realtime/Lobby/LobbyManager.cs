@@ -30,7 +30,7 @@ namespace Lobby
                 return;
             }
 
-            BuildView();
+            BindView();
             connection.Received += OnMessage;
             connection.StatusChanged += ShowStatus;
             ShowStatus(connection.ConnectionStatus);
@@ -85,8 +85,7 @@ namespace Lobby
 
         public void UpdateRoomView()
         {
-            var content = (RectTransform)roomViewContent.GetChild(0);
-            foreach (RoomItem item in content.GetComponentsInChildren<RoomItem>())
+            foreach (RoomItem item in roomViewContent.GetComponentsInChildren<RoomItem>())
             {
                 item.gameObject.SetActive(false);
                 Destroy(item.gameObject);
@@ -98,17 +97,12 @@ namespace Lobby
                 if (room.playing || room.players >= 2) continue;
                 if (room.name.IndexOf(roomSearchText, StringComparison.OrdinalIgnoreCase) < 0) continue;
 
-                RoomItem item = Instantiate(roomItemPrefab, content).GetComponent<RoomItem>();
-                item.Initialize(room, font, JoinRoom);
+                RoomItem item = Instantiate(roomItemPrefab, roomViewContent).GetComponent<RoomItem>();
+                item.Initialize(room, JoinRoom);
                 count++;
             }
 
-            content.sizeDelta = new Vector2(0, Mathf.Max(0, count * 66 - 8));
-            content.anchoredPosition = Vector2.zero;
-            roomsTitle.text = $"참가 가능한 방   {count}";
-            empty.text = roomSearchText.Length == 0 ? "대기 중인 방이 없습니다. 새 방을 만들어 보세요." :
-                "검색한 이름과 일치하는 방이 없습니다.";
-            empty.gameObject.SetActive(count == 0);
+            ShowRooms(count);
         }
     }
 }

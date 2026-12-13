@@ -63,6 +63,22 @@ dotnet run --project Server/GameServer
 - Esc는 확인창, 입력란, 상세 보기 등 현재 조작 중인 화면을 먼저 닫거나 취소한다. 로비에서는 덱 편성으로 돌아가고, 진행 중인 방에서는 퇴장 확인창, 덱 편성에서는 게임 종료 확인창을 연다.
 - 구버전 Node.js 서버에 보관한 덱은 [이전 절차](../Server/README.md#기존-nodejs-덱-가져오기)를 참고한다. 별도 환경과 통신 규격은 [서버 안내](../Server/README.md)에 정리했다.
 
+## 에디터에서 화면 편집하기
+
+Play Mode를 끄고 씬을 연 뒤 **Game** 뷰에서 해상도와 화면비를 맞춘다. **Scene** 뷰에서 위치와 크기를 조정하고 Inspector에서 이미지와 폰트를 바꾼 뒤 씬이나 프리팹을 저장한다. 시작할 때 고정 UI를 다시 생성하지 않으므로 별도 동기화 명령은 필요 없다.
+
+| 편집할 화면 | Hierarchy 또는 프리팹 |
+|---|---|
+| 덱 편성 | [Strategium](../Assets/Scenes/Strategium.unity)의 `UI Canvas/Deck Layout`에서 상단 메뉴·필터·봇전 버튼을, `Card Table Canvas/Deck Layout`에서 카드 목록과 인벤토리를 편집한다. |
+| 카드 목록 | 열 수와 간격은 `Card Table`의 Grid Layout Group에서 바꾼다. 각 슬롯의 Card Generator에 Card Data를 지정하면 카드 이미지가 표시된다. 공통 모양과 수량 표시는 [Card Space](../Assets/Prefabs/Card/2D%20Card%20In%20Build%20Table/Card%20Space.prefab)에서 편집한다. |
+| 덱 관리와 확인 창 | `Deck Management Canvas` 아래의 `Background` 또는 `Confirmation`을 켜서 확인한다. |
+| 로비 | [Lobby](../Assets/Scenes/Lobby.unity)의 `Canvas/Lobby Layout`에서 방 생성과 목록을 편집한다. 방 한 줄의 모양은 [Room Item](../Assets/Prefabs/Lobby/Room%20Item.prefab)에서 바꾼다. |
+| 전투 | [Room](../Assets/Scenes/Room.unity)의 `Duel Display` 아래에서 `Duel`(전투 정보·기록), `Postures`(자세), `Feedback`(안내), 공개·꺾기 버튼을 편집한다. 공개·꺾기 버튼은 실행 중 선택한 카드를 따라가며 Rect Transform의 위치 값은 카드 기준 오프셋으로 적용된다. |
+| 3D 카드 더미 | `Room` 씬의 `Deck Zone`과 `Dust Zone`에서 `Card Stack Controller`의 카드를 아래부터 위 순서로 연결한다. 시작 시 덱은 11장이 보이고 버림패 더미는 비어 있다. 공통 앞뒷면은 [Dummy Plan Card](../Assets/Prefabs/Card/3D%20Card/Dummy%20Plan%20Card.prefab)에서 바꾼다. |
+| 공통 팝업 | [Exit Confirmation](../Assets/Prefabs/Exit%20Confirmation.prefab)에서 종료·나가기 창을, [Information Canvas](../Assets/Prefabs/Information%20Canvas.prefab)에서 카드·자세 상세 보기를 편집한다. |
+
+숨은 패널은 편집 후 원래의 비활성 상태로 돌려 저장한다. 실행 중에는 선택한 덱, 방 목록, 실제 전투 상태에 따라 내용과 표시 여부가 달라진다. 온라인 흐름을 확인할 때는 `Strategium`에서 로비로 입장한다. 연결 없이 `Lobby`를 실행하면 덱 편성 화면으로 돌아가고 `Room`을 실행하면 봇전 대기 화면이 열린다.
+
 ## 코드 위치와 변경 방법
 
 | 위치 | 역할 |

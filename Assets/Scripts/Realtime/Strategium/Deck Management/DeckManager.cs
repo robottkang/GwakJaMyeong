@@ -24,9 +24,8 @@ namespace Strategium
         {
             inventory = target;
             this.connector = connector;
-            gameObject.SetActive(true);
             service = new DeckService(destroyCancellationToken, connector.Connection.Profile);
-            BuildView();
+            BindView();
             inventory.OnChanged += RefreshInventory;
             connector.Connection.StatusChanged += ShowConnectionStatus;
             RefreshInventory();
@@ -149,7 +148,7 @@ namespace Strategium
             previous.interactable = page > 0;
             next.interactable = page < last;
             selection.text = selected == null ? "선택한 덱 없음" : "선택한 덱   " + selected.name;
-            foreach (var button in editButtons) button.interactable = selected != null;
+            load.interactable = rename.interactable = duplicate.interactable = delete.interactable = selected != null;
         }
 
         private bool TryName(out string name)
@@ -277,7 +276,7 @@ namespace Strategium
         {
             TMP_Text label = board.activeSelf ? status : hint;
             label.text = message;
-            label.color = error ? new Color32(255, 169, 143, 255) : pale;
+            label.color = error ? warning : pale;
         }
     }
 }

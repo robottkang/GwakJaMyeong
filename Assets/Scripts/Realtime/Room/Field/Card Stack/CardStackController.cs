@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -11,15 +10,9 @@ namespace Room
         [EasyButtons.Button] private void DrawTest(int count) => DrawCard(count);
         [EasyButtons.Button] private void StackTest(int count) => StackCard(count);
 #endif
-        [Header("- Reference")]
-        public GameObject cardPrefab;
-        
-        [Header("- Setting")]
-        public bool activatesCardOnGeneration = false;
-        public int cardCount = 0;
-        public float cardOffsetY = 0.08f;
-        private int lastCardIndex;
+        [SerializeField]
         private List<GameObject> cardObjects = new();
+        private int lastCardIndex;
 
         public GameObject[] CardObjects => cardObjects.ToArray();
         public int LastCardIndex => lastCardIndex;
@@ -28,26 +21,8 @@ namespace Room
 
         private void Awake()
         {
-            GenerateCard(cardCount);
-        }
-
-        private void GenerateCard(int count)
-        {
-            cardObjects = new(count);
-            lastCardIndex = activatesCardOnGeneration ? count - 1 : -1;
-
-            for (int i = 0; i < count; i++)
-            {
-                GameObject cardObject = Instantiate(cardPrefab);
-                cardObjects.Add(cardObject);
-
-                Vector3 cardPosition = transform.position + i * cardOffsetY * Vector3.up;
-
-                cardObject.SetActive(activatesCardOnGeneration);
-                cardObject.transform.SetParent(transform);
-                cardObject.transform.position = cardPosition;
-                cardObject.transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
-            }
+            // 아래에서 위로 배치한 카드 중 마지막으로 보이는 카드가 더미 맨 위다.
+            lastCardIndex = cardObjects.FindLastIndex(card => card.activeSelf);
         }
 
         public void SetCount(int count)
@@ -76,7 +51,7 @@ namespace Room
             {
                 lastCardIndex += 1;
                 count -= 1;
-                
+
                 cardObjects[lastCardIndex].SetActive(true);
 
                 OnStackCard.Invoke();

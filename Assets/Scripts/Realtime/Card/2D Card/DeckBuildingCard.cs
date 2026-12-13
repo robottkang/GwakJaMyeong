@@ -9,10 +9,22 @@ namespace Card
         public bool addedToInventory = false;
         private float timeToStartButtonDown = 0f;
         private Inventory inventory;
+        private Vector2 anchorMin, anchorMax, position, size;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            CardData = GetComponentInParent<CardGenerator>().CardData;
+        }
 
         public void Initialize(Inventory inventory)
         {
             this.inventory = inventory;
+            RectTransform rect = (RectTransform)transform;
+            anchorMin = rect.anchorMin;
+            anchorMax = rect.anchorMax;
+            position = rect.anchoredPosition;
+            size = rect.sizeDelta;
         }
 
         public override void OnBeginDrag(PointerEventData eventData)
@@ -49,9 +61,11 @@ namespace Card
             addedToInventory = false;
             RectTransform rect = (RectTransform)transform;
             rect.SetParent(OriginParent, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = ((RectTransform)OriginParent).rect.size;
+            rect.SetAsFirstSibling();
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
             inventory.RemoveCard(gameObject);
         }
     }

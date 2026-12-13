@@ -19,9 +19,8 @@ namespace Room
         public bool CanPlan { get; private set; }
         public event Action<DuelCommand> Selected;
 
-        public void Bind(UI.DuelDisplay display)
+        public void Bind()
         {
-            planCardController.Bind(display);
             PostureCtrl.Selected += posture => Selected?.Invoke(new DuelCommand { type = "Posture", posture = (int)posture });
             planCardController.Selected += type => Selected?.Invoke(new DuelCommand { type = type });
         }
