@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../Shared/Shared.csproj" />
+  <Project Path="EngineTests/EngineTests.csproj" />
+  <Project Path="GameServer/GameServer.csproj" />
+  <Project Path="ServerTests/ServerTests.csproj" />
+</Solution>

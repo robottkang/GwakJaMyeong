@@ -1,0 +1,16 @@
+!.gitignore
+!*.csproj
+!*.sln
+bin/
+obj/
+.cache/
+data/
+TestResults/
+*.sqlite*
+*.db*
+*.bak
+*.tmp
+*.json.local
+*.token
+*.local.*
+!Swordcraft.slnx
