@@ -53,6 +53,7 @@ SpriteAtlas:
     - b735e712bc2d3eb4b9f31eae6d2be659: -1941489708
     - b735e712bc2d3eb4b9f31eae6d2be659: -109491559
     - b735e712bc2d3eb4b9f31eae6d2be659: -924019559
+    - d6a670f2f4c34049b35d945ff2c2805e: 21300000
     - 4e45f754c7961604dafa16a32ea25524: 21300000
     - 90abc8d4955240e489fed83b3aff3bac: 2141518011
     - 90abc8d4955240e489fed83b3aff3bac: 367829299
@@ -76,6 +77,7 @@ SpriteAtlas:
   - {fileID: -1941489708, guid: b735e712bc2d3eb4b9f31eae6d2be659, type: 3}
   - {fileID: -109491559, guid: b735e712bc2d3eb4b9f31eae6d2be659, type: 3}
   - {fileID: -924019559, guid: b735e712bc2d3eb4b9f31eae6d2be659, type: 3}
+  - {fileID: 21300000, guid: d6a670f2f4c34049b35d945ff2c2805e, type: 3}
   - {fileID: 21300000, guid: 4e45f754c7961604dafa16a32ea25524, type: 3}
   - {fileID: 2141518011, guid: 90abc8d4955240e489fed83b3aff3bac, type: 3}
   - {fileID: 367829299, guid: 90abc8d4955240e489fed83b3aff3bac, type: 3}
@@ -98,6 +100,7 @@ SpriteAtlas:
   - Background
   - Sword
   - "\uC625\uC2A4_attack"
+  - CardBack-v2
   - Background
   - "\uD589\uC5D4"
   - "\uB4C0\uD50C\uB9AC\uC5D0\uB80C"
