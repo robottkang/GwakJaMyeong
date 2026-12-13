@@ -1,11 +1,8 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine.SceneManagement;
 using TMPro;
-using Card;
 
 namespace Strategium
 {
@@ -15,58 +12,55 @@ namespace Strategium
         private TextMeshProUGUI loadingButtonText;
         private bool triesEnteringLobby;
 
-        private void Awake()
-        {
-            if (!PhotonNetwork.IsConnected) ConnectUsingSettings();
-        }
-
         public void JoinLobby()
         {
-            if (!PhotonNetwork.IsConnected)
+            if (triesEnteringLobby || !DeckRules.IsValid(Inventory.Codes)) return;
+
+            triesEnteringLobby = true;
+            loadingButtonText.text = "연결 중...";
+            if (PhotonNetwork.IsConnectedAndReady)
             {
-                ConnectUsingSettings();
+                EnterLobby();
                 return;
             }
 
-            if (Inventory.Content.Length == 11)
-            {
-                triesEnteringLobby = true;
-
-                Room.DeckZoneController.deckList.Clear();
-
-                for (int i = 0; i < Inventory.Content.Length; i++)
-                {
-                    Room.DeckZoneController.deckList.Add(Inventory.Content[i].GetComponent<DraggableCard>().CardData);
-                }
-                PhotonNetwork.JoinLobby();
-            }
-        }
-
-        private void ConnectUsingSettings()
-        {
-            PhotonNetwork.ConnectUsingSettings();
-            PhotonNetwork.GameVersion = "swordcraft-2";
-            loadingButtonText.text = "Loading...";
+            if (!PhotonConnection.Connect()) ResetButton();
         }
 
         public override void OnConnectedToMaster()
         {
-            loadingButtonText.text = "Press to Enter\nLobby";
-            if (triesEnteringLobby)
+            if (triesEnteringLobby) EnterLobby();
+        }
+
+        private void EnterLobby()
+        {
+            if (!DeckRules.IsValid(Inventory.Codes))
             {
-                PhotonNetwork.JoinLobby();
+                ResetButton();
+                return;
             }
+
+            Room.DeckZoneController.SelectDeck(Inventory.Cards);
+            if (PhotonNetwork.InLobby)
+                OnJoinedLobby();
+            else if (!PhotonNetwork.JoinLobby())
+                ResetButton();
+        }
+
+        private void ResetButton()
+        {
+            triesEnteringLobby = false;
+            loadingButtonText.text = "연결 오류 - 재시도";
         }
 
         public override void OnDisconnected(DisconnectCause cause)
         {
-            loadingButtonText.text = "Connect Error\nPress To Retry";
-            Debug.LogError(cause);
+            if (triesEnteringLobby) ResetButton();
         }
 
         public override void OnJoinedLobby()
         {
-            SceneManager.LoadScene("Lobby");
+            if (triesEnteringLobby) SceneManager.LoadScene("Lobby");
         }
     }
 }

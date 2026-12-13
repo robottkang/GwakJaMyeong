@@ -19,7 +19,7 @@ namespace Card
         {
             base.OnEndDrag(eventData);
 
-            if (!addedToInventory) ComeBackToSpace();
+            if (!addedToInventory) ReturnToTable();
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -32,19 +32,21 @@ namespace Card
             if (!eventData.dragging && Time.time - timeToStartButtonDown < 0.5f && eventData.button == PointerEventData.InputButton.Left)
             {
                 if (!addedToInventory)
-                    FindObjectOfType<Inventory>().AddCard(this);
+                    Inventory.Instance.AddCard(this);
                 else
-                    ComeBackToSpace();
+                    ReturnToTable();
             }
         }
 
-        private void ComeBackToSpace()
+        public void ReturnToTable()
         {
             addedToInventory = false;
-            Inventory.RemoveCard(gameObject);
-            transform.position = OriginParent.position;
-            transform.SetParent(OriginParent);
-            transform.GetComponent<RectTransform>().sizeDelta = transform.parent.GetComponent<RectTransform>().sizeDelta;
+            RectTransform rect = (RectTransform)transform;
+            rect.SetParent(OriginParent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = ((RectTransform)OriginParent).rect.size;
+            Inventory.Instance.RemoveCard(gameObject);
         }
     }
 }

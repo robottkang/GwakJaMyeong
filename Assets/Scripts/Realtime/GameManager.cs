@@ -15,6 +15,7 @@ public class GameManager : SingletonMonoBehaviour<GameManager>
 
     private void Update()
     {
+        if (Strategium.DeckManager.IsUsingEscape) return;
 #if UNITY_EDITOR
         if (Input.GetKeyDown(KeyCode.Escape))
             EditorApplication.isPlaying = false;
@@ -53,7 +54,6 @@ public enum DuelEventCode
 
 public enum PlayMode
 {
-    Solo,
-    Bot,
-    Multi,
+    Solo = 0,
+    Multi = 2,
 }

@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using EasyButtons;
@@ -20,7 +19,19 @@ namespace Room
         [SerializeField]
         private int defaultDrawCount = 3;
 
-        public static List<CardData> deckList = new(11);
+        private static List<CardData> selectedDeck = new(11);
+
+        public static void SelectDeck(List<CardData> cards)
+        {
+            selectedDeck = new(cards);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSelection()
+        {
+            selectedDeck.Clear();
+        }
+
         private List<CardData> deck = new(11);
 
         public CardData[] Deck => deck.ToArray();
@@ -34,7 +45,7 @@ namespace Room
 
         private void Start()
         {
-            SetDeck(Shuffle(deckList));
+            SetDeck(Shuffle(selectedDeck));
 
             cardStackController.OnDrawCard.AddListener(() =>
             {

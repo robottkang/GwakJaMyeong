@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Card;
 
@@ -12,9 +10,11 @@ namespace Strategium
         [SerializeField]
         private GameObject card;
 
+        public CardData CardData => cardData;
+
         private void Awake()
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < DeckRules.CopyLimit; i++)
             {
                 var generatedCard = Instantiate(card, transform);
                 generatedCard.GetComponent<DeckBuildingCard>().CardData = cardData;
@@ -22,4 +22,3 @@ namespace Strategium
         }
     }
 }
-    
