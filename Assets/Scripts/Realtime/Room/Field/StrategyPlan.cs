@@ -1,66 +1,81 @@
-using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
 using Card;
+using Swordcraft;
+using UnityEngine;
 
 namespace Room
 {
     public class StrategyPlan : MonoBehaviour
     {
-        private Stack<GameObject> placedCardObjects = new(2);
-        [SerializeField, ReadOnly]
-        private PlanCard firstPlacedPlanCard;
+        private ObjectPool pool;
+        private Dictionary<string, CardData> cards;
+        private FieldController owner;
+        private PlanCard original, extra;
+        public PlanCard PlacedPlanCardOnTop => extra != null ? extra : original;
 
-        public PlanCard PlacedPlanCardOnTop
+        public void Initialize(ObjectPool pool, Dictionary<string, CardData> cards, FieldController owner)
         {
-            get
-            {
-                if (placedCardObjects.Count == 0) return null;
-                else return placedCardObjects.Peek().GetComponent<PlanCard>();
-            }
+            this.pool = pool;
+            this.cards = cards;
+            this.owner = owner;
         }
-        public PlanCard FirstPlacedPlanCard => firstPlacedPlanCard;
+
+        public static StrategyPlan UnderPointer(Vector2 point)
+        {
+            if (!Physics.Raycast(Camera.main.ScreenPointToRay(point), out RaycastHit hit,
+                Mathf.Infinity, LayerMask.GetMask("Plan Field"))) return null;
+
+            return hit.collider.GetComponentInParent<StrategyPlan>();
+        }
 
         public void ClearStrategyPlan()
         {
-            firstPlacedPlanCard = null;
+            if (original != null) pool.ReturnObject(original.gameObject);
+            if (extra != null) pool.ReturnObject(extra.gameObject);
+            original = extra = null;
+        }
 
-            int count = placedCardObjects.Count;
-            for (int i = 0; i < count; i++)
+        private PlanCard Create(bool onTop)
+        {
+            PlanCard card = pool.GetObject(transform).GetComponent<PlanCard>();
+            card.Initialize(this, owner, onTop);
+            return card;
+        }
+
+        public void Place(string code)
+        {
+            ClearStrategyPlan();
+            if (string.IsNullOrEmpty(code)) return;
+
+            original = Create(false);
+            original.Show(cards[code], CardDeployment.Placed, null, 0);
+        }
+
+        public void Show(DuelField field, int slot)
+        {
+            if (!field.confirmed)
             {
-                ObjectPool.ReturnObject("Card Pool", placedCardObjects.Pop());
+                ClearStrategyPlan();
+                return;
             }
-        }
 
-        public void PlaceCard(GameObject obj)
-        {
-            if (obj == null) return;
-            
-            placedCardObjects.Push(obj);
-            obj.transform.SetParent(transform);
-            Vector3 position = transform.position +
-                (placedCardObjects.Count - 1) * Vector3.forward + 0.1f * placedCardObjects.Count * Vector3.up;
-            placedCardObjects.Peek().transform.position = position;
-            placedCardObjects.Peek().transform.localRotation = new Quaternion(0f, 0f, 180f, 0f);
+            string source = field.originals[slot];
+            string effective = field.plans[slot];
+            if (original == null) original = Create(false);
+            CardDeployment deployment = (CardDeployment)field.deployments[slot];
+            bool hasExtra = !string.IsNullOrEmpty(effective) && effective != source;
+            original.Show(string.IsNullOrEmpty(source) ? null : cards[source], deployment, field, slot);
 
-            PlanCard planCard;
-            (planCard = obj.GetComponent<PlanCard>()).CurrentStrategyPlan = this;
-            if (placedCardObjects.Count == 1)
-                firstPlacedPlanCard = planCard;
-        }
-
-        public void TradeCard(StrategyPlan target)
-        {
-            var targetCards = new Queue<GameObject>(target.placedCardObjects);
-            var thisCards = new Queue<GameObject>(this.placedCardObjects);
-            this.placedCardObjects.Clear();
-            target.placedCardObjects.Clear();
-            firstPlacedPlanCard = null;
-            target.firstPlacedPlanCard = null;
-            while (thisCards.Count > 0)
-                target.PlaceCard(thisCards.Dequeue());
-            while (targetCards.Count > 0)
-                this.PlaceCard(targetCards.Dequeue());
+            if (hasExtra)
+            {
+                if (extra == null) extra = Create(true);
+                extra.Show(cards[effective], deployment, field, slot);
+            }
+            else if (extra != null)
+            {
+                pool.ReturnObject(extra.gameObject);
+                extra = null;
+            }
         }
     }
 }

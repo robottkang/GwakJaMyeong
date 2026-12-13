@@ -1,10 +1,11 @@
 using System;
+using System.IO;
 using System.Linq;
-using System.Net;
 using System.Text;
 using System.Threading;
 using Card;
 using Cysharp.Threading.Tasks;
+using Swordcraft;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -34,17 +35,16 @@ namespace Strategium
         private class DeckContents { public string[] cards; }
         [Serializable]
         private class DeckName { public string name; }
+        [Serializable]
+        private class User { public string id = null; }
 
         private readonly CancellationToken token;
-        private readonly Uri server;
+        private readonly GameProfile profile;
 
-        public DeckService(CancellationToken token)
+        public DeckService(CancellationToken token, GameProfile profile = null)
         {
             this.token = token;
-            if (!int.TryParse(Environment.GetEnvironmentVariable("GWAK_DECK_PORT"), out int port) ||
-                port < 1 || port > 65535) port = 3000;
-
-            server = new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), port).Uri;
+            this.profile = profile ?? new GameProfile();
         }
 
         private static string Path(string name)
@@ -78,6 +78,13 @@ namespace Strategium
 
         public UniTask<SavedDeck> Load(string name) => Read("GET", Path(name), name);
 
+        public async UniTask<string> GetUserId()
+        {
+            User user = JsonUtility.FromJson<User>(await Send("GET", "me"));
+            if (string.IsNullOrWhiteSpace(user?.id)) throw new Error("프로필 정보를 확인할 수 없습니다.");
+            return user.id;
+        }
+
         public UniTask<SavedDeck> Save(string name, string[] cards, bool overwrite = false)
         {
             if (!DeckRules.IsValid(cards)) throw new ArgumentException(nameof(cards));
@@ -103,13 +110,26 @@ namespace Strategium
             return deck;
         }
 
-        private async UniTask<string> Send(string method, string path, object body = null, bool create = false)
+        private async UniTask<string> Send(string method, string path, object body = null, bool create = false,
+            bool renew = false)
         {
             token.ThrowIfCancellationRequested();
-            using UnityWebRequest request = new(new Uri(server, path), method);
+            using UnityWebRequest request = new(new Uri(profile.Server, path), method);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.timeout = 5;
             request.redirectLimit = 0;
+            if (path != "cards")
+            {
+                try
+                {
+                    request.SetRequestHeader("Authorization", await profile.Authorize(token, renew));
+                }
+                catch (Exception error) when (error is IOException || error is InvalidDataException ||
+                    error is UnauthorizedAccessException)
+                {
+                    throw new Error("게임 서버에 로그인할 수 없습니다. 서버와 프로필을 확인해 주세요.");
+                }
+            }
             if (create) request.SetRequestHeader("If-None-Match", "*");
             if (body != null)
             {
@@ -124,11 +144,17 @@ namespace Strategium
             }
             catch (UnityWebRequestException)
             {
+                // 서버 재시작 등으로 세션이 사라진 경우 인증 거부에 한해 한 번만 갱신한다.
+                if (request.responseCode == 401 && !renew && path != "cards")
+                    return await Send(method, path, body, create, true);
+
                 string message = request.responseCode switch
                 {
                     404 => "덱을 찾지 못했습니다. 목록을 새로고침해 주세요.",
                     409 or 412 => "이미 사용 중인 이름입니다. 다른 이름을 입력해 주세요.",
                     400 => "덱 이름과 카드 구성을 확인해 주세요.",
+                    401 or 403 => "프로필을 확인해 주세요.",
+                    429 => "요청이 많습니다. 잠시 후 다시 시도해 주세요.",
                     _ => "덱 서버에 연결할 수 없습니다. 로컬 서버를 실행하고 다시 시도해 주세요."
                 };
                 throw new Error(message);

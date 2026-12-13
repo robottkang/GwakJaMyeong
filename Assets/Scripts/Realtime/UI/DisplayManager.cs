@@ -19,13 +19,20 @@ namespace UI
         {
             base.Awake();
 
-            SceneManager.activeSceneChanged += (Scene _, Scene _) =>
-            {
-                foreach (var infoDisplay in infoDisplays)
-                {
-                    infoDisplay.SetActiveDisplay(false);
-                }
-            };
+            if (IsPrimary) SceneManager.activeSceneChanged += ResetDisplay;
+        }
+
+        protected override void OnDestroy()
+        {
+            SceneManager.activeSceneChanged -= ResetDisplay;
+            base.OnDestroy();
+        }
+
+        private void ResetDisplay(Scene previous, Scene next)
+        {
+            isDisplaying = false;
+            displayingPanel = null;
+            foreach (var infoDisplay in infoDisplays) infoDisplay.SetActiveDisplay(false);
         }
 
         private void Start()

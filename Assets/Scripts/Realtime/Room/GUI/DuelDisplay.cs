@@ -1,4 +1,5 @@
 using Card;
+using Swordcraft;
 using Card.Posture;
 using System.Collections.Generic;
 using TMPro;
@@ -17,8 +18,10 @@ namespace Room.UI
         private static readonly Color32 accent = new(255, 211, 138, 255);
         private static readonly Color32 muted = new(188, 204, 220, 255);
         private static readonly Dictionary<PostureType, string> postureNames = new();
-        private static DuelDisplay instance;
-        private Phase previousPhase;
+        private DuelSnapshot state;
+        private PlayerController player;
+        private OpponentController opponent;
+        private Dictionary<string, CardData> cards;
 
         private readonly List<string> logs = new();
         private readonly List<string> discards = new();
@@ -33,14 +36,8 @@ namespace Room.UI
         private float hideFeedbackAt;
         private float nextRefresh;
 
-        public static bool IsPointerOverControls => instance != null && instance.panel.gameObject.activeInHierarchy &&
-            (RectTransformUtility.RectangleContainsScreenPoint(instance.toggle.rectTransform, Input.mousePosition) ||
-             !instance.collapsed && RectTransformUtility.RectangleContainsScreenPoint(instance.controls, Input.mousePosition));
-
-        public static void Create()
+        public static DuelDisplay Create(PlayerController player, OpponentController opponent, Dictionary<string, CardData> cards)
         {
-            if (instance != null) return;
-
             GameObject display = new("Duel Display", typeof(RectTransform), typeof(Canvas));
             Canvas canvas = display.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -49,7 +46,11 @@ namespace Room.UI
             scaler.uiScaleMode = UGUI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1600, 900);
             display.AddComponent<UGUI.GraphicRaycaster>();
-            instance = display.AddComponent<DuelDisplay>();
+            DuelDisplay view = display.AddComponent<DuelDisplay>();
+            view.player = player;
+            view.opponent = opponent;
+            view.cards = cards;
+            return view;
         }
 
         private void Awake()
@@ -95,9 +96,20 @@ namespace Room.UI
             ShowPage(false, 0);
         }
 
-        private void OnDestroy()
+        public void Show(DuelSnapshot snapshot)
         {
-            if (instance == this) instance = null;
+            if (snapshot.phase == "GameOver") collapsed = false;
+            state = snapshot;
+            logs.Clear();
+            foreach (string line in state.log)
+                logs.Add(line.Replace(state.seat + "P", "나").Replace((3 - state.seat) + "P", "상대"));
+
+            discards.Clear();
+            foreach (string code in snapshot.opponent.discards)
+                if (!string.IsNullOrEmpty(code) && cards.TryGetValue(code, out CardData data))
+                    discards.Add(data.name);
+            ShowPage(showingDiscards, 0);
+            nextRefresh = 0;
         }
 
         private void LateUpdate()
@@ -105,46 +117,44 @@ namespace Room.UI
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.1f;
             if (Time.unscaledTime >= hideFeedbackAt) notice.gameObject.SetActive(false);
-
-            PlayerController player = PlayerController.Instance;
-            OpponentController opponent = OpponentController.Instance;
-            Phase phase = PhaseManager.CurrentPhase;
-            if (player == null || opponent == null || phase == Phase.PreGame) return;
-
-            if (phase == Phase.GameOver && previousPhase != phase)
-            {
-                collapsed = false;
-                ShowPage(false, 0);
-            }
-            previousPhase = phase;
+            if (state == null) return;
+            string phase = state.phase;
             panel.gameObject.SetActive(true);
             float aspect = (float)Screen.width / Mathf.Max(Screen.height, 1);
             panel.localScale = Vector3.one * Mathf.Clamp(Mathf.Min(aspect / 1.7f, 1.8f / aspect), 0.72f, 1f);
-            bool showPlans = !collapsed && (phase == Phase.StrategyPlan || phase == Phase.Duel);
+            bool showPlans = !collapsed && (phase == "StrategyPlan" || phase == "Duel");
             toggle.text = collapsed ? "▼" : "▲";
             preview.gameObject.SetActive(showPlans);
             history.gameObject.SetActive(!collapsed);
             history.anchoredPosition = new Vector2(0, showPlans ? -266 : -76);
-            turn.text = $"{PhaseManager.TurnCount}턴   {GetTurn(player, opponent, phase)}";
+            turn.text = $"{state.turn}턴   {GetTurn()}";
             posture.text = $"나   {PostureName(player.PostureCtrl.CurrentPosture)}     │     상대   {PostureName(opponent.PostureCtrl.CurrentPosture)}";
-            if (showPlans) UpdatePlans(player, phase);
+            if (showPlans) UpdatePlans(phase);
         }
 
-        private string GetTurn(PlayerController player, OpponentController opponent, Phase phase)
+        private string GetTurn()
         {
-            if (phase == Phase.GameOver) return "결투 종료";
-            if (player.PostureCtrl.IsPostureChanging) return "내 자세 선택";
-            if (opponent.PostureCtrl.IsPostureChanging) return "상대 자세 선택 중";
-            if (phase == Phase.StrategyPlan)
-                return player.IsReadyPlanCard ? "구상 완료   상대 대기 중" : "전략 구상";
+            if (state.phase == "GameOver") return "결투 종료";
+            if (state.request == "Posture")
+            {
+                return state.reason switch
+                {
+                    "Turn" => "꺾기 • 자세 선택",
+                    "Finish" => "공격 후 자세 선택",
+                    "Effect" => "효과 • 자세 선택",
+                    _ => "첫 자세 선택"
+                };
+            }
+            if (state.phase == "StrategyPlan")
+                return state.self.confirmed ? "구상 완료   상대 대기 중" : "전략 구상";
 
-            string actor = DuelManager.ActionToken == player.SelfUserType ? "내 차례" : "상대 차례";
-            return phase == Phase.Duel ? $"{DuelManager.StrategyPlanOrder + 1}합   {actor}" : "개시";
+            string actor = state.request == "Deploy" ? (state.canTurn ? "공개 또는 꺾기" : "공개만 가능") : "상대 선택 중";
+            return state.phase == "Duel" ? $"{state.slot + 1}합   {actor}" : "상대 자세 선택 중";
         }
 
-        private void UpdatePlans(PlayerController player, Phase phase)
+        private void UpdatePlans(string phase)
         {
-            bool planning = phase == Phase.StrategyPlan;
+            bool planning = phase == "StrategyPlan";
             title.text = planning ? "예상 자세   공개 및 공격 성공 기준" : "내 구상 카드   적용 중인 효과";
             PostureType current = player.PostureCtrl.CurrentPosture;
             PostureType start = current;
@@ -155,7 +165,7 @@ namespace Room.UI
                 PlanCard card = player.GetCard(i);
                 if (!planning)
                 {
-                    plans[i].text = DescribeDeployment(card, current, i == DuelManager.StrategyPlanOrder);
+                    plans[i].text = DescribeDeployment(card, current, i == state.slot);
                     continue;
                 }
 
@@ -207,10 +217,10 @@ namespace Room.UI
             string effects = string.Empty;
             if (card.Disabled) effects += " <color=#FFAA95>⊗ 비활성</color>";
             if (card.Invalidated) effects += " <color=#FFAA95>⊗ 무효</color>";
-            if (!card.CanInvalidate || card.ResistedInvalidation) effects += " <color=#98E7D2>◆ 무효화 불가</color>";
+            if (card.Protected) effects += " <color=#98E7D2>◆ 무효화 불가</color>";
             if (!card.CanTurn) effects += " <color=#FFD38A>↳ 꺾기 불가</color>";
             if (card.DamageBuff > 0) effects += $" <color=#98E7D2>피해 +{card.DamageBuff}</color>";
-            if (card.DamageDebuff > 0 && card.State.Code != CardData.CardCode.Jonhau)
+            if (card.DamageDebuff > 0 && card.CardData?.ThisCardCode != CardData.CardCode.Jonhau)
                 effects += $" <color=#FFAA95>피해 -{card.DamageDebuff}</color>";
             if (card.StabBuff > 0) effects += $" <color=#98E7D2>찌르기 +{card.StabBuff}</color>";
             if (active && card.CurrentDeployment == CardDeployment.Placed && card.CardData != null &&
@@ -220,57 +230,26 @@ namespace Room.UI
             return $"{(active ? "<color=#FFD38A>▶</color> " : "")}{name}{effects}";
         }
 
-        public static void Feedback(string text)
+        public void Status(string text)
         {
-            if (instance == null) return;
-
-            instance.feedback.text = text;
-            instance.hideFeedbackAt = Time.unscaledTime + 2.5f;
-            instance.notice.gameObject.SetActive(true);
+            feedback.text = text;
+            hideFeedbackAt = float.PositiveInfinity;
+            notice.gameObject.SetActive(!string.IsNullOrEmpty(text));
         }
 
-        public static void Log(string text)
+        public void Feedback(string text)
         {
-            if (instance == null || string.IsNullOrEmpty(text)) return;
-
-            string label = $"{PhaseManager.TurnCount}턴";
-            if (PhaseManager.CurrentPhase == Phase.Duel)
-                label += $" {DuelManager.StrategyPlanOrder + 1}합";
-            instance.logs.Add($"<color=#FFD38A>{label}</color>   {text}");
-            if (!instance.showingDiscards) instance.ShowPage(false, 0);
+            feedback.text = text;
+            hideFeedbackAt = Time.unscaledTime + 3f;
+            notice.gameObject.SetActive(true);
         }
 
-        public static bool IsPublicCard(CardState card)
+        private static string CardName(PlanCard card)
         {
-            return card != null && card.Deployment == CardDeployment.Opened &&
-                card.Code.HasValue && card.Code != CardData.CardCode.OchsAttack;
-        }
-
-        public static string CardName(PlanCard card)
-        {
-            if (card == null) return "비공개 카드";
-            if (card.CurrentDeployment == CardDeployment.Turned) return "꺾은 카드";
-            if (!IsPublicCard(card.State) || card.CardData == null) return "비공개 카드";
+            if (card.CardData == null) return "비공개 카드";
+            if (card.CurrentDeployment == CardDeployment.Turned && card.CardData.ThisCardCode != CardData.CardCode.OchsAttack)
+                return "꺾은 카드";
             return card.CardData.name;
-        }
-
-        public static void RecordDiscard(PlanCard card)
-        {
-            // 복사 카드와 공격 옥스는 사용패에 들어가지 않는다. 뒷면 카드는 이름을 기록하지 않는다.
-            if (instance == null || card == null || !(card.OwnerFieldCtrl is OpponentController) ||
-                card.CurrentStrategyPlan == null || card.CurrentStrategyPlan.FirstPlacedPlanCard != card ||
-                !IsPublicCard(card.State) || card.CardData == null) return;
-
-            instance.discards.Add($"<color=#FFD38A>{PhaseManager.TurnCount}턴</color>   {CardName(card)}");
-            if (instance.showingDiscards) instance.ShowPage(true, 0);
-        }
-
-        public static void ClearDiscards()
-        {
-            if (instance == null) return;
-
-            instance.discards.Clear();
-            if (instance.showingDiscards) instance.ShowPage(true, 0);
         }
 
         private void ShowPage(bool showDiscards, int index)

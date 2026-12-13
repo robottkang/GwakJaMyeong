@@ -1,10 +1,8 @@
 using Card;
 using Card.Posture;
-using Card.Types;
 using Cysharp.Threading.Tasks;
 using Button = UnityEngine.UI.Button;
 using NUnit.Framework;
-using Photon.Pun;
 using Strategium;
 using System.Collections;
 using System.Linq;
@@ -18,7 +16,6 @@ public class DeckBuildingTests
     [UnityTearDown]
     public IEnumerator CloseStrategium()
     {
-        PhotonNetwork.OfflineMode = false;
         yield return new ExitPlayMode();
     }
 
@@ -26,7 +23,6 @@ public class DeckBuildingTests
     public IEnumerator DupliarenCanBeSelectedRemovedAndSelectedAgain()
     {
         yield return new EnterPlayMode();
-        PhotonNetwork.OfflineMode = true;
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
 
@@ -41,13 +37,13 @@ public class DeckBuildingTests
             card.OnPointerDown(click);
             card.OnPointerClick(click);
         }
-        Assert.AreEqual(3, Inventory.Content.Length);
+        Assert.AreEqual(3, Object.FindObjectOfType<Inventory>().Content.Length);
 
         DeckBuildingCard first = cards[0];
         first.OnPointerDown(click);
         first.OnPointerClick(click);
         Assert.IsFalse(first.addedToInventory);
-        Assert.AreEqual(2, Inventory.Content.Length);
+        Assert.AreEqual(2, Object.FindObjectOfType<Inventory>().Content.Length);
 
         Inventory inventory = Object.FindObjectOfType<Inventory>();
         PointerEventData drag = new(EventSystem.current) { pointerDrag = first.gameObject };
@@ -57,7 +53,7 @@ public class DeckBuildingTests
             inventory.OnDrop(drag);
             first.OnEndDrag(drag);
             Assert.IsTrue(first.addedToInventory);
-            Assert.AreEqual(3, Inventory.Content.Length);
+            Assert.AreEqual(3, Object.FindObjectOfType<Inventory>().Content.Length);
         }
     }
 
@@ -65,7 +61,6 @@ public class DeckBuildingTests
     public IEnumerator PresetFiltersAndClearKeepTheSamePhysicalCards()
     {
         yield return new EnterPlayMode();
-        PhotonNetwork.OfflineMode = true;
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
 
@@ -75,31 +70,31 @@ public class DeckBuildingTests
         GameObject.Find("옥스").GetComponent<Button>().onClick.Invoke();
         CardGenerator[] slots = Object.FindObjectsOfType<CardGenerator>();
         Assert.IsNotEmpty(slots);
-        Assert.IsTrue(slots.All(slot => slot.CardData.CardType is AttackCard && slot.CardData.CanOpen(PostureType.Ochs)));
+        Assert.IsTrue(slots.All(slot => slot.CardData.IsAttack && slot.CardData.CanOpen(PostureType.Ochs)));
 
         GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
         yield return null;
 
-        CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Inventory.Codes);
+        CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Object.FindObjectOfType<Inventory>().Codes);
         Assert.IsTrue(enter.interactable);
-        Assert.AreEqual(11, Inventory.Instance.transform.childCount);
-        Assert.IsTrue(Inventory.Content.All(card => card.activeInHierarchy));
-        Assert.AreEqual(11, Inventory.Content.Distinct().Count());
+        Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().transform.childCount);
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().Content.All(card => card.activeInHierarchy));
+        Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().Content.Distinct().Count());
 
         string[] invalid = DeckRules.StarterDeck;
         invalid[0] = nameof(CardData.CardCode.OchsAttack);
-        Assert.IsFalse(Inventory.Instance.TryLoad(invalid));
-        CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Inventory.Codes);
+        Assert.IsFalse(Object.FindObjectOfType<Inventory>().TryLoad(invalid));
+        CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Object.FindObjectOfType<Inventory>().Codes);
 
         Button clear = GameObject.Find("비우기").GetComponent<Button>();
         clear.onClick.Invoke();
-        Assert.IsTrue(DeckManager.IsUsingEscape);
+        Assert.IsTrue(Object.FindObjectOfType<DeckManager>().IsUsingEscape);
         GameObject.Find("취소").GetComponent<Button>().onClick.Invoke();
-        Assert.IsFalse(DeckManager.IsUsingEscape);
-        Assert.AreEqual(11, Inventory.Content.Length);
+        Assert.IsFalse(Object.FindObjectOfType<DeckManager>().IsUsingEscape);
+        Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().Content.Length);
         clear.onClick.Invoke();
         GameObject.Find("확인").GetComponent<Button>().onClick.Invoke();
-        Assert.IsEmpty(Inventory.Content);
+        Assert.IsEmpty(Object.FindObjectOfType<Inventory>().Content);
         Assert.IsFalse(enter.interactable);
         Object.FindObjectOfType<DeckManager>().Filter(null, PostureType.None);
         yield return null;
@@ -113,7 +108,6 @@ public class DeckBuildingTests
     public IEnumerator LocalServerPreservesNamesAndDecks()
     {
         yield return new EnterPlayMode();
-        PhotonNetwork.OfflineMode = true;
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
 
@@ -127,7 +121,7 @@ public class DeckBuildingTests
 
     private async UniTask CheckLocalServer()
     {
-        DeckService service = new(Inventory.Instance.destroyCancellationToken);
+        DeckService service = new(Object.FindObjectOfType<Inventory>().destroyCancellationToken);
         string name = "테스트 덱 " + System.Guid.NewGuid().ToString("N").Substring(0, 12);
         string copy = name + " 복사";
         string owned = null;

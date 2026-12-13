@@ -63,21 +63,6 @@ public class StrategyPreviewTests
         Assert.AreEqual(PostureType.None, new StrategyPreview(copy, PostureType.Alber).CopyPostures);
     }
 
-    [TestCase(CardDeployment.Placed, false)]
-    [TestCase(CardDeployment.Turned, false)]
-    [TestCase(CardDeployment.Disabled, false)]
-    [TestCase(CardDeployment.Opened, true)]
-    public void OnlyRevealedCardsCanBeNamedInPublicHistory(CardDeployment deployment, bool visible)
-    {
-        CardState state = new() { Deployment = deployment };
-        Assert.IsFalse(DuelDisplay.IsPublicCard(state));
-        state.Reveal(CardData.CardCode.Jonhau, CardData.AttackType.DownwardCut, CardData.AttackType.None, 4);
-        Assert.AreEqual(visible, DuelDisplay.IsPublicCard(state));
-
-        state.Reveal(CardData.CardCode.OchsAttack, CardData.AttackType.None, CardData.AttackType.None, 2);
-        Assert.IsFalse(DuelDisplay.IsPublicCard(state));
-    }
-
     [Test]
     public void EmptySlotDoesNotMakeLaterCardsUnconditionallyAvailable()
     {

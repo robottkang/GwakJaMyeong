@@ -1,66 +1,53 @@
-using UnityEngine;
-using Photon.Pun;
-using Photon.Realtime;
-using UnityEngine.SceneManagement;
+using System.Collections;
+using Swordcraft;
 using TMPro;
+using UnityEngine;
 
 namespace Strategium
 {
-    public class ServerConnector : MonoBehaviourPunCallbacks
+    public class ServerConnector : MonoBehaviour
     {
         [SerializeField]
         private TextMeshProUGUI loadingButtonText;
-        private bool triesEnteringLobby;
+        private Inventory inventory;
+        public GameConnection Connection { get; private set; }
+
+        public void Initialize(Inventory inventory)
+        {
+            this.inventory = inventory;
+            Connection = FindObjectOfType<GameConnection>();
+            if (Connection == null)
+                Connection = new GameObject(nameof(GameConnection)).AddComponent<GameConnection>();
+
+            Connection.StatusChanged += ShowStatus;
+            if (Connection.Deck != null) StartCoroutine(RestoreDeck());
+        }
+
+        private void OnDestroy()
+        {
+            if (Connection != null) Connection.StatusChanged -= ShowStatus;
+        }
+
+        private IEnumerator RestoreDeck()
+        {
+            // 각 카드가 원래 위치를 기록한 뒤 이전 대전의 덱을 복구한다.
+            yield return null;
+            if (inventory.Content.Length == 0) inventory.TryLoad(Connection.Deck);
+        }
+
+        private void ShowStatus(string message)
+        {
+            loadingButtonText.text = Connection.Online ? "연결 중..." : "로비 입장";
+        }
 
         public void JoinLobby()
         {
-            if (triesEnteringLobby || !DeckRules.IsValid(Inventory.Codes)) return;
-
-            triesEnteringLobby = true;
-            loadingButtonText.text = "연결 중...";
-            if (PhotonNetwork.IsConnectedAndReady)
-            {
-                EnterLobby();
-                return;
-            }
-
-            if (!PhotonConnection.Connect()) ResetButton();
+            Connection.JoinLobby(inventory.Codes);
         }
 
-        public override void OnConnectedToMaster()
+        public void PlayBot(int difficulty)
         {
-            if (triesEnteringLobby) EnterLobby();
-        }
-
-        private void EnterLobby()
-        {
-            if (!DeckRules.IsValid(Inventory.Codes))
-            {
-                ResetButton();
-                return;
-            }
-
-            Room.DeckZoneController.SelectDeck(Inventory.Cards);
-            if (PhotonNetwork.InLobby)
-                OnJoinedLobby();
-            else if (!PhotonNetwork.JoinLobby())
-                ResetButton();
-        }
-
-        private void ResetButton()
-        {
-            triesEnteringLobby = false;
-            loadingButtonText.text = "연결 오류 - 재시도";
-        }
-
-        public override void OnDisconnected(DisconnectCause cause)
-        {
-            if (triesEnteringLobby) ResetButton();
-        }
-
-        public override void OnJoinedLobby()
-        {
-            if (triesEnteringLobby) SceneManager.LoadScene("Lobby");
+            Connection.PlayBot(inventory.Codes, difficulty);
         }
     }
 }

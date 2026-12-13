@@ -443,7 +443,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7609c6b59ebce8c43bc8029eb0e9c80a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  firstPlacedPlanCard: {fileID: 0}
 --- !u!1 &121725171
 GameObject:
   m_ObjectHideFlags: 0
@@ -493,7 +492,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d855a80b5cb4c14bbe809ea8813eba1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  selfUserType: 0
   strategyPlans:
   - {fileID: 8125580090019127570}
   - {fileID: 8125580089954127832}
@@ -980,7 +978,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 301881014}
-        m_TargetAssemblyTypeName: Room.CardsConfirmButton, Assembly-CSharp
+        m_TargetAssemblyTypeName: Room.UI.CardsConfirmButton, Assembly-CSharp
         m_MethodName: TrySendPlanCards
         m_Mode: 1
         m_Arguments:
@@ -1186,16 +1184,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: You Lose...
+  m_text: "\ud328\ubc30"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
+  m_sharedMaterial: {fileID: 5290000979278675326, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1395,8 +1393,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   postureCard: {fileID: 1520016399}
-  ochs_attack: {fileID: 11400000, guid: 8edb31a6f9556824cbff887574ba7b55, type: 2}
-  isPostureChanging: 0
   postureInfos:
   - posture: 1
     postureObject: {fileID: 151812236}
@@ -1504,7 +1500,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 577263dc59d16044bbb969255ad9c2db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  poolName: Hand Pool
   prefab: {fileID: 962916200277106179, guid: 3a5c6203b55fb1a43ba915da3b78d0aa, type: 3}
 --- !u!1 &525568609
 GameObject:
@@ -1578,8 +1573,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   postureCard: {fileID: 577921453}
-  ochs_attack: {fileID: 11400000, guid: 8edb31a6f9556824cbff887574ba7b55, type: 2}
-  isPostureChanging: 0
   postureInfos:
   - posture: 1
     postureObject: {fileID: 631001318}
@@ -2214,7 +2207,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 577263dc59d16044bbb969255ad9c2db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  poolName: Card Pool
   prefab: {fileID: 981924963704536803, guid: 971bfffbb47156e4e88304f7ba25a827, type: 3}
 --- !u!1 &719116266
 GameObject:
@@ -2266,13 +2258,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3fb496302fdd9944a9fe00238883d10e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  selfUserType: 0
   strategyPlans:
   - {fileID: 1874529813}
   - {fileID: 1120504136}
   - {fileID: 99598288}
   postureCtrl: {fileID: 525568612}
   planCardController: {fileID: 1386850911}
+  hand: {fileID: 723570790}
+  deck: {fileID: 1625428690}
+  dust: {fileID: 808141501}
 --- !u!1001 &720689938
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2429,6 +2423,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   handCardPrefab: {fileID: 962916200277106179, guid: 3a5c6203b55fb1a43ba915da3b78d0aa, type: 3}
+  pool: {fileID: 444189848}
 --- !u!1 &737214777
 GameObject:
   m_ObjectHideFlags: 0
@@ -2513,7 +2508,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1464204209}
-        m_TargetAssemblyTypeName: Room.GameManager, Assembly-CSharp
+        m_TargetAssemblyTypeName: Room.RoomManager, Assembly-CSharp
         m_MethodName: LeaveRoom
         m_Mode: 1
         m_Arguments:
@@ -2625,9 +2620,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8125580088875839367, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
       insertIndex: -1
       addedObject: {fileID: 808141501}
-    - targetCorrespondingSourceObject: {fileID: 8125580088875839367, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 808141502}
   m_SourcePrefab: {fileID: 100100000, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
 --- !u!114 &808141501
 MonoBehaviour:
@@ -2645,18 +2637,6 @@ MonoBehaviour:
   activatesCardOnGeneration: 0
   cardCount: 9
   cardOffsetY: 0.08
---- !u!114 &808141502
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8125580088604699965}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fcfea897d9896ce4280127a30b2e47b1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &908711620
 GameObject:
   m_ObjectHideFlags: 0
@@ -3097,7 +3077,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7609c6b59ebce8c43bc8029eb0e9c80a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  firstPlacedPlanCard: {fileID: 0}
 --- !u!1 &1161413637
 GameObject:
   m_ObjectHideFlags: 0
@@ -3195,7 +3174,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 1598ff147655ecb4893e78f88baa9475, type: 2}
+  - {fileID: 2100000, guid: 068dbbd13a6347e5b7e0e75e46ed6b5b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3291,16 +3270,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Leave
+  m_text: "\ub098\uac00\uae30"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
+  m_sharedMaterial: {fileID: 5290000979278675326, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -3991,9 +3970,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1464204210}
   - component: {fileID: 1464204209}
-  - component: {fileID: 1464204213}
   - component: {fileID: 1464204214}
-  - component: {fileID: 1464204215}
   m_Layer: 0
   m_Name: RoomManager
   m_TagString: Untagged
@@ -4013,6 +3990,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b675f2bb32756194886ee07716400c23, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  duel: {fileID: 1464204214}
+  ready: {fileID: 31747649}
+  cards:
+  - {fileID: 11400000, guid: 83bda99da67240c4d83b2c7067f9445a, type: 2}
+  - {fileID: 11400000, guid: 60a2ef6a4e1b8eb438012d334d4ff82a, type: 2}
+  - {fileID: 11400000, guid: 269dd646c0eace5438f23911f4cb842a, type: 2}
+  - {fileID: 11400000, guid: a2e334e4a3e34e64e9f0a27c2d9e9021, type: 2}
+  - {fileID: 11400000, guid: 8efe54722b84cab4887ecf365c9030ce, type: 2}
+  - {fileID: 11400000, guid: 5d2d3032686bdd84da24da6e4ffbe132, type: 2}
+  - {fileID: 11400000, guid: 2a43f575901aa364cbb6bf741ec09b60, type: 2}
+  - {fileID: 11400000, guid: 455e896e8bcf0c446a801fa0693c9c81, type: 2}
+  - {fileID: 11400000, guid: 791b7c0dabb224c4fa716f58a913f497, type: 2}
+  - {fileID: 11400000, guid: 8edb31a6f9556824cbff887574ba7b55, type: 2}
+  - {fileID: 11400000, guid: b523f62a45be0db4eb1cb27ad703ee6a, type: 2}
+  - {fileID: 11400000, guid: 6c6f9342782ba1947bb30d29e76ea606, type: 2}
+  - {fileID: 11400000, guid: dd311d32700bb3b4fadc850307a36b5d, type: 2}
+  - {fileID: 11400000, guid: d13cc24c7f86191458970ba85e8c1766, type: 2}
+  - {fileID: 11400000, guid: 339c1aa19cdc65b4488ee77bc0a232da, type: 2}
 --- !u!4 &1464204210
 Transform:
   m_ObjectHideFlags: 0
@@ -4028,18 +4023,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1464204213
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1464204208}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 16097ac82b6f99f4dbbe33e23cb4cc5d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!114 &1464204214
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4083,39 +4066,12 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 1
         m_CallState: 2
---- !u!114 &1464204215
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1464204208}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 43ee1f4e7dd6d4e4f905bcfcffea0f9a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  targetPhase: 0
-  shuffleMyDeck: 1
-  myDeck:
-  - {fileID: 11400000, guid: 83bda99da67240c4d83b2c7067f9445a, type: 2}
-  - {fileID: 11400000, guid: 83bda99da67240c4d83b2c7067f9445a, type: 2}
-  - {fileID: 11400000, guid: 83bda99da67240c4d83b2c7067f9445a, type: 2}
-  - {fileID: 11400000, guid: 60a2ef6a4e1b8eb438012d334d4ff82a, type: 2}
-  - {fileID: 11400000, guid: 60a2ef6a4e1b8eb438012d334d4ff82a, type: 2}
-  - {fileID: 11400000, guid: 60a2ef6a4e1b8eb438012d334d4ff82a, type: 2}
-  - {fileID: 11400000, guid: 269dd646c0eace5438f23911f4cb842a, type: 2}
-  - {fileID: 11400000, guid: 269dd646c0eace5438f23911f4cb842a, type: 2}
-  - {fileID: 11400000, guid: 269dd646c0eace5438f23911f4cb842a, type: 2}
-  - {fileID: 11400000, guid: 2a43f575901aa364cbb6bf741ec09b60, type: 2}
-  - {fileID: 11400000, guid: 2a43f575901aa364cbb6bf741ec09b60, type: 2}
-  targetActionToken: 0
-  opponentPosture: 2
-  opponentStrategyPlans:
-  - {fileID: 11400000, guid: b523f62a45be0db4eb1cb27ad703ee6a, type: 2}
-  - {fileID: 11400000, guid: 6c6f9342782ba1947bb30d29e76ea606, type: 2}
-  - {fileID: 11400000, guid: dd311d32700bb3b4fadc850307a36b5d, type: 2}
-  targetDeployment: 0
+  player: {fileID: 719116268}
+  opponent: {fileID: 121725173}
+  cardPool: {fileID: 718352512}
+  hand: {fileID: 723570790}
+  confirm: {fileID: 301881014}
+  lead: {fileID: 1636503484}
 --- !u!1 &1468037750
 GameObject:
   m_ObjectHideFlags: 0
@@ -4176,8 +4132,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   postureCard: {fileID: 1520016399}
-  ochs_attack: {fileID: 11400000, guid: 8edb31a6f9556824cbff887574ba7b55, type: 2}
-  isPostureChanging: 0
 --- !u!1 &1580378018
 GameObject:
   m_ObjectHideFlags: 0
@@ -4229,16 +4183,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Ready
+  m_text: "\uc900\ube44"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
+  m_sharedMaterial: {fileID: 5290000979278675326, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -4375,9 +4329,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8125580088875839367, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1625428690}
-    - targetCorrespondingSourceObject: {fileID: 8125580088875839367, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1625428691}
   m_SourcePrefab: {fileID: 100100000, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
 --- !u!114 &1625428690
 MonoBehaviour:
@@ -4395,22 +4346,6 @@ MonoBehaviour:
   activatesCardOnGeneration: 1
   cardCount: 11
   cardOffsetY: 0.08
---- !u!114 &1625428691
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8125580089414679880}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 58779845b16bad24ea2dd624c2cd0782, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  cardStackController: {fileID: 1625428690}
-  dustZoneController: {fileID: 808141502}
-  firstDrawCount: 5
-  defaultDrawCount: 3
 --- !u!1 &1636503482
 GameObject:
   m_ObjectHideFlags: 0
@@ -5245,7 +5180,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7609c6b59ebce8c43bc8029eb0e9c80a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  firstPlacedPlanCard: {fileID: 0}
 --- !u!1 &1894339487
 GameObject:
   m_ObjectHideFlags: 0
@@ -5494,16 +5428,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: You Win!!
+  m_text: "\uc2b9\ub9ac"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
+  m_sharedMaterial: {fileID: 5290000979278675326, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5633,16 +5567,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Confirm
+  m_text: "\uad6c\uc0c1 \ud655\uc815"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
+  m_sharedMaterial: {fileID: 5290000979278675326, guid: 92b92db00d0cd5645a5497f38a0f9f5e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -6100,7 +6034,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 409bf720e9924426b9f253cf037a8f4e, type: 2}
+  - {fileID: 2100000, guid: 475b29c5ff3f4980b22df87db3abb308, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -6352,7 +6286,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7609c6b59ebce8c43bc8029eb0e9c80a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  firstPlacedPlanCard: {fileID: 0}
 --- !u!4 &8125580090019127568 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8125580088875839368, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
@@ -6370,7 +6303,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7609c6b59ebce8c43bc8029eb0e9c80a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  firstPlacedPlanCard: {fileID: 0}
 --- !u!4 &8125580090140448951 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8125580088875839368, guid: a1e5625580e9b6b4a85c395600f8a4f6, type: 3}
@@ -6388,7 +6320,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7609c6b59ebce8c43bc8029eb0e9c80a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  firstPlacedPlanCard: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

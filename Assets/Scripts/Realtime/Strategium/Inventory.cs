@@ -9,33 +9,23 @@ namespace Strategium
 {
     public class Inventory : MonoBehaviour, IDropHandler
     {
-        private static readonly List<GameObject> content = new();
-        public static GameObject[] Content => content.ToArray();
-        public static List<CardData> Cards => content.Select(obj => obj.GetComponent<DeckBuildingCard>().CardData).ToList();
-        public static string[] Codes => Cards.Select(card => card.ThisCardCode.ToString()).ToArray();
-        public static Inventory Instance { get; private set; }
+        private readonly List<GameObject> content = new();
+        public GameObject[] Content => content.ToArray();
+        public List<CardData> Cards => content.Select(obj => obj.GetComponent<DeckBuildingCard>().CardData).ToList();
+        public string[] Codes => Cards.Select(card => card.ThisCardCode.ToString()).ToArray();
         public event Action OnChanged;
 
         private DeckBuildingCard[] availableCards;
 
-        private void Awake()
-        {
-            Instance = this;
-            content.Clear();
-        }
-
         private void Start()
         {
-            availableCards = FindObjectsOfType<DeckBuildingCard>(true);
-            DeckManager manager = FindObjectOfType<DeckManager>(true);
-            if (manager != null) manager.Initialize(this);
-        }
+            availableCards = GetComponentInParent<Canvas>().GetComponentsInChildren<DeckBuildingCard>(true);
+            foreach (var card in availableCards) card.Initialize(this);
 
-        private void OnDestroy()
-        {
-            if (Instance != this) return;
-            content.Clear();
-            Instance = null;
+            ServerConnector connector = FindObjectOfType<ServerConnector>();
+            connector.Initialize(this);
+            DeckManager manager = FindObjectOfType<DeckManager>(true);
+            if (manager != null) manager.Initialize(this, connector);
         }
 
         public void OnDrop(PointerEventData eventData)
@@ -108,7 +98,7 @@ namespace Strategium
             return true;
         }
 
-        private static void SortChildren()
+        private void SortChildren()
         {
             content.Sort((x, y) => x.GetComponent<DraggableCard>().CardData.ThisCardCode
                 .CompareTo(y.GetComponent<DraggableCard>().CardData.ThisCardCode));

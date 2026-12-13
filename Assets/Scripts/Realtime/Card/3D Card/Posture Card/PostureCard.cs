@@ -1,5 +1,4 @@
 using System;
-using Room;
 using UnityEngine;
 using DG.Tweening;
 
@@ -7,22 +6,20 @@ namespace Card.Posture
 {
     public class PostureCard : MonoBehaviour
     {
-        private FieldState field = new();
-
-        public void Bind(FieldState state)
-        {
-            field = state;
-        }
+        private PostureType current;
 
         public PostureType CurrentPosture
         {
-            get => field.Posture;
+            get => current;
             set
             {
-                field.Posture = value;
+                current = value;
+                transform.DOKill();
                 RotatePosture(value);
             }
         }
+
+        private void OnDestroy() => transform.DOKill();
 
         private void RotatePosture(PostureType posture)
         {

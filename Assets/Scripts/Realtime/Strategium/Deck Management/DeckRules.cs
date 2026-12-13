@@ -1,28 +1,19 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Card;
 using Card.Posture;
-using Card.Types;
+using Swordcraft;
 
 namespace Strategium
 {
     public static class DeckRules
     {
-        public const int CardCount = 11;
-        public const int CopyLimit = 3;
+        public const int CardCount = DeckValidator.Count;
+        public const int CopyLimit = DeckValidator.CopyLimit;
 
         private const string prefix = "GJM1/";
-        private static readonly HashSet<string> codes = new(Enum.GetNames(typeof(CardData.CardCode))
-            .Where(code => code != nameof(CardData.CardCode.OchsAttack)));
-
-        public static bool IsValid(string[] cards)
-        {
-            return cards != null && cards.Length == CardCount &&
-                cards.All(codes.Contains) && cards.GroupBy(code => code).All(group => group.Count() <= CopyLimit);
-        }
+        public static bool IsValid(string[] cards) => DeckValidator.IsValid(cards);
 
         public static bool TryName(string input, out string name)
         {
@@ -32,7 +23,7 @@ namespace Strategium
 
         public static bool Matches(CardData data, bool? attack, PostureType posture)
         {
-            if (attack.HasValue && attack.Value != (data.CardType is AttackCard)) return false;
+            if (attack.HasValue && attack.Value != data.IsAttack) return false;
             return posture == PostureType.None || data.CanOpen(posture);
         }
 
@@ -56,14 +47,6 @@ namespace Strategium
             return true;
         }
 
-        public static string[] StarterDeck => new[]
-        {
-            nameof(CardData.CardCode.Jonhau), nameof(CardData.CardCode.Jonhau),
-            nameof(CardData.CardCode.Shilhau), nameof(CardData.CardCode.Velpuren),
-            nameof(CardData.CardCode.Rangote), nameof(CardData.CardCode.Zverkhau),
-            nameof(CardData.CardCode.Duhbacel), nameof(CardData.CardCode.Krumphau),
-            nameof(CardData.CardCode.Shulschel), nameof(CardData.CardCode.Johnhoot),
-            nameof(CardData.CardCode.Boudun)
-        };
+        public static string[] StarterDeck => DeckValidator.StarterDeck;
     }
 }

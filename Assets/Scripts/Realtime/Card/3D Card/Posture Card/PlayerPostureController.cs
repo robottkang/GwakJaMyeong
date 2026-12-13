@@ -9,7 +9,6 @@ namespace Room
         [SerializeField]
         private PostureInfo[] postureInfos = new PostureInfo[4];
 
-        protected override FieldController Owner => PlayerController.Instance;
         private int selectionFrame;
 
         private void Start()
@@ -19,8 +18,7 @@ namespace Room
 
         private void Update()
         {
-            if (!isPostureChanging || selectionFrame == Time.frameCount || !Input.GetMouseButtonUp(0)) return;
-            if (UI.DuelDisplay.IsPointerOverControls) return;
+            if (!IsPostureChanging || selectionFrame == Time.frameCount || !Input.GetMouseButtonUp(0)) return;
             if (UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() == true) return;
             if (!Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo,
                 Mathf.Infinity, LayerMask.GetMask("Board"))) return;
@@ -38,8 +36,7 @@ namespace Room
                 if ((postureInfo.startAngle < postureInfo.endAngle && postureInfo.startAngle <= angle && angle <= postureInfo.endAngle) ||
                     (postureInfo.startAngle > postureInfo.endAngle && (postureInfo.startAngle <= angle || angle <= postureInfo.endAngle)))
                 {
-                    if (DuelManager.Instance.Send(DuelEventCode.SendPosture, postureInfo.posture))
-                        ChangePosture(postureInfo.posture);
+                    Choose(postureInfo.posture);
                     return;
                 }
             }

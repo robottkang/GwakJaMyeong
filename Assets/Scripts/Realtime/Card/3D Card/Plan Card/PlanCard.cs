@@ -1,271 +1,108 @@
 using Card.Posture;
-using Room.UI;
-using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using Room;
-using System;
+using Swordcraft;
 using UnityEngine;
 
 namespace Card
 {
-    [Serializable]
     public class PlanCard : MonoBehaviour
     {
         [SerializeField]
-        private SpriteRenderer cardSprite;
-        [SerializeField]
-        private SpriteRenderer backgroundSprite;
-        [SerializeField, ReadOnly]
-        private CardData cardData;
-        [SerializeField, ReadOnly]
-        private StrategyPlan currentStrategyPlan;
-        private Vector3 originPosition;
-        public CardState State { get; private set; } = new();
-        public CardData CopySource { get; set; }
-        public bool ResistedInvalidation => State.ResistedInvalidation;
-        public bool InvalidatedAttack => State.InvalidatedAttack;
-        public bool Invalidated => State.Invalidated;
-        public bool IsOpened => State.IsOpened;
-        public bool IsActiveAttack => State.IsActiveAttack;
-        public int ModifiedDamage => State.ModifiedDamage;
-        public int StabBuff { get => State.StabBuff; set => State.StabBuff = value; }
-        public int DamageBuff { get => State.DamageBuff; set => State.DamageBuff = value; }
-        public int DamageDebuff { get => State.DamageDebuff; set => State.DamageDebuff = value; }
-        public bool CanInvalidate { get => State.CanInvalidate; set => State.CanInvalidate = value; }
-        public bool CanTurn { get => State.CanTurn; set => State.CanTurn = value; }
-
-        public PlanCard NextCard
-        {
-            get
-            {
-                int next = DuelManager.StrategyPlanOrder + 1;
-                return next < OwnerFieldCtrl.StrategyPlans.Length ? OwnerFieldCtrl.GetCard(next) : null;
-            }
-        }
-
-        private bool CanDrag => OwnerFieldCtrl is PlayerController player &&
-            !player.IsReadyPlanCard && PhaseManager.CurrentPhase == Phase.StrategyPlan;
-        public bool Disabled
-        {
-            get => State.Disabled;
-            set
-            {
-                cardSprite.color = backgroundSprite.color = value ? Color.red : Color.white;
-                State.Disabled = value;
-            }
-        }
+        private SpriteRenderer cardSprite, backgroundSprite;
+        private StrategyPlan slot;
+        private bool onTop;
+        private bool dragging;
+        private bool CanDrag => OwnerFieldCtrl is PlayerController player && player.CanPlan;
 
         public FieldController OwnerFieldCtrl { get; private set; }
-        public CardDeployment CurrentDeployment
-        {
-            get => State.Deployment;
-            set
-            {
-                State.Deployment = value;
-                switch (value)
-                {
-                    case CardDeployment.Placed:
-                        transform.SetPositionAndRotation(originPosition, Quaternion.Euler(0f, 0f, 0f));
-                        break;
-                    case CardDeployment.Opened:
-                        transform.DOLocalMoveZ(0.5f, 0.5f);
-                        transform.DOLocalRotate(new Vector3(0f, 0f, 0f), 0.5f);
-                        break;
-                    case CardDeployment.Turned:
-                        transform.DOLocalMoveZ(0.5f, 0.5f);
-                        transform.DOLocalRotate(new Vector3(0f, 90f, 180f), 0.5f);
-                        break;
-                    case CardDeployment.Disabled:
-                        transform.DOLocalMoveZ(0.5f, 0.5f);
-                        transform.DOLocalRotate(new Vector3(0f, 0f, 180f), 0.5f);
-                        break;
-                    default:
-                        throw new NotImplementedException();
-                }
-            }
-        }
-        public StrategyPlan CurrentStrategyPlan
-        {
-            get => currentStrategyPlan;
-            set
-            {
-                currentStrategyPlan = value;
-                originPosition = transform.position;
-            }
-        }
-        public CardData CardData => cardData;
+        public CardDeployment CurrentDeployment { get; private set; }
+        public CardData CardData { get; private set; }
+        public bool Disabled { get; private set; }
+        public bool Invalidated { get; private set; }
+        public bool Protected { get; private set; }
+        public bool CanTurn { get; private set; }
+        public int DamageBuff { get; private set; }
+        public int DamageDebuff { get; private set; }
+        public int StabBuff { get; private set; }
 
-        public void Initialize(CardData cardData, FieldController ownerFieldCtrl)
+        public void Initialize(StrategyPlan slot, FieldController owner, bool onTop)
         {
+            this.slot = slot;
+            this.onTop = onTop;
+            OwnerFieldCtrl = owner;
+            CurrentDeployment = CardDeployment.Placed;
+            Rest();
+        }
+
+        private void Rest()
+        {
+            transform.SetPositionAndRotation(slot.transform.position + Vector3.up * (onTop ? 0.2f : 0.1f),
+                slot.transform.rotation * Quaternion.Euler(0, 0, 180));
+        }
+
+        private void OnDisable()
+        {
+            dragging = false;
             transform.DOKill();
-            State = new CardState();
-            CopySource = null;
-            CurrentStrategyPlan = null;
-            OwnerFieldCtrl = ownerFieldCtrl;
-            Reveal(cardData);
-            cardSprite.color = backgroundSprite.color = Color.white;
-        }
-        public void Initialize(CardData.CardCode cardCode, FieldController ownerFieldCtrl)
-        {
-            Initialize(Array.Find(AssetDatabase.Instance.CardsData, x => x.ThisCardCode == cardCode), ownerFieldCtrl);
         }
 
-        public void Reveal(CardData data)
+        public void Show(CardData data, CardDeployment deployment, DuelField field, int index)
         {
-            cardData = data;
-            if (data != null)
-                State.Reveal(data.ThisCardCode, data.Attack, data.GuardPoint, data.Damage);
+            CardData = data;
             cardSprite.sprite = data == null ? null : data.CardSprite;
-        }
+            Disabled = field?.disabled[index] ?? false;
+            Invalidated = field?.invalidated[index] ?? false;
+            Protected = field?.protectedCard[index] ?? false;
+            CanTurn = field?.cannotTurn[index] != true;
+            DamageBuff = field?.damageBuff[index] ?? 0;
+            DamageDebuff = field?.damageDebuff[index] ?? 0;
+            StabBuff = field?.stabBuff[index] ?? 0;
+            cardSprite.color = backgroundSprite.color = Disabled || Invalidated ? new Color(1f, 0.48f, 0.44f) : Color.white;
+            if (CurrentDeployment == deployment) return;
 
-        public bool CanOpen(PostureType posture)
-        {
-            return !Disabled && !Invalidated && cardData != null && cardData.CanOpen(posture);
-        }
-
-        public void Open()
-        {
-            if (CurrentDeployment != CardDeployment.Placed || cardData == null || Disabled || Invalidated) return;
-
-            CurrentDeployment = CardDeployment.Opened;
-            DuelDisplay.Log($"[{OwnerFieldCtrl.DisplayName}] {DuelDisplay.CardName(this)} 공개");
-            PlanCard opponent = OwnerFieldCtrl.OpponentField.CurrentCard;
-
-            // 후공의 카드가 공개된 뒤 선공의 지속 효과와 가드를 먼저 판정한다.
-            if (opponent != null && opponent.IsOpened) opponent.Match(this);
-            if (Invalidated || Disabled) return;
-
-            cardData.Open(OwnerFieldCtrl);
-            if (OwnerFieldCtrl.CurrentCard == this && opponent != null && opponent.IsOpened)
-                Match(opponent);
-        }
-
-        public void Match(PlanCard opponent)
-        {
-            if (!IsOpened || opponent.Invalidated || opponent.Disabled) return;
-
-            bool guard = DuelResolver.HasGuardPoint(State, opponent.State);
-            int reduction = opponent.DamageDebuff;
-            bool resisted = opponent.ResistedInvalidation;
-            DuelResolver.Match(State, opponent.State, opponent.OwnerFieldCtrl.PostureCtrl.CurrentPosture);
-
-            if (guard)
-                DuelDisplay.Log($"[가드] {DuelDisplay.CardName(this)} 가드 포인트 발동");
-            if (opponent.Invalidated)
+            CurrentDeployment = deployment;
+            transform.DOKill();
+            if (deployment == CardDeployment.Placed)
             {
-                DuelDisplay.Log($"[무효] {DuelDisplay.CardName(this)} → {DuelDisplay.CardName(opponent)}");
-                if (State.Code == CardData.CardCode.Boudun && opponent.CurrentDeployment == CardDeployment.Turned)
-                    opponent.OwnerFieldCtrl.PostureCtrl.UndoPosture();
+                Rest();
+                return;
             }
-            if (!resisted && opponent.ResistedInvalidation)
-                DuelDisplay.Log($"[저항] {DuelDisplay.CardName(opponent)} 무효화 저항");
-            if (opponent.DamageDebuff > reduction && opponent.State.Code != CardData.CardCode.Jonhau)
-                DuelDisplay.Log($"[약화] {DuelDisplay.CardName(this)} • 상대 피해 -2");
+
+            bool turned = deployment == CardDeployment.Turned;
+            bool visible = deployment == CardDeployment.Opened || turned && onTop;
+            transform.DOLocalMoveZ(onTop ? 0.95f : 0.5f, 0.35f);
+            transform.DOLocalRotate(new Vector3(0f, turned ? 90f : 0f, visible ? 0f : 180f), 0.35f);
         }
 
-        public void Turn()
-        {
-            if (CurrentDeployment != CardDeployment.Placed || Disabled || !CanTurn) return;
-
-            CurrentDeployment = CardDeployment.Turned;
-            DuelDisplay.Log($"[{OwnerFieldCtrl.DisplayName}] 카드 꺾기");
-            OwnerFieldCtrl.PostureCtrl.SelectTurnPosture();
-        }
-
-        public void Disable()
-        {
-            CurrentDeployment = CardDeployment.Disabled;
-            DuelDisplay.Log($"[{OwnerFieldCtrl.DisplayName}] 비활성화된 카드 사용");
-            Disabled = true;
-        }
-
-        public UniTask ClashStart()
-        {
-            if (IsOpened || IsActiveAttack) cardData.ClashStart(OwnerFieldCtrl);
-            return UniTask.CompletedTask;
-        }
-
-        public UniTask CalculateDamage()
-        {
-            if (IsActiveAttack)
-            {
-                FieldController opponent = OwnerFieldCtrl.OpponentField;
-                cardData.CardType.Execute(this, opponent.CurrentCard, OwnerFieldCtrl, opponent);
-            }
-            return UniTask.CompletedTask;
-        }
-
-        public UniTask Clash()
-        {
-            if (IsOpened) cardData.Clash(OwnerFieldCtrl);
-            return UniTask.CompletedTask;
-        }
-
-        public UniTask ClashEnd()
-        {
-            if (IsOpened) cardData.ClashEnd(OwnerFieldCtrl);
-            return UniTask.CompletedTask;
-        }
-
-        private void PickUp()
-        {
-            cardSprite.color = new(1f, 1f, 1f, 1f);
-            originPosition = transform.position;
-        }
-
-        private void Move()
-        {
-            Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo, Mathf.Infinity, LayerMask.GetMask("Board"));
-            transform.position = hitInfo.point + Vector3.up;
-        }
-
-        private void Drop()
-        {
-            // if Card moves to StrategyPlan
-            if (Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo, Mathf.Infinity, LayerMask.GetMask("Plan Field")) &&
-                hitInfo.transform.TryGetComponent(out StrategyPlan strategyPlan))
-            {
-                cardSprite.color = new(1f, 1f, 1f, 0.5f);
-
-                // if Card doesn't move out of your StrategyPlan
-                if (strategyPlan == CurrentStrategyPlan)
-                {
-                    transform.position = originPosition;
-                    return;
-                }
-                // if Card moves to other StrategyPlan
-                else
-                {
-                    CurrentStrategyPlan.TradeCard(strategyPlan);
-                }
-            }
-            else
-            {
-                HandManager.Instance.AddCard(CardData);
-                CurrentStrategyPlan.ClearStrategyPlan();
-                cardSprite.color = new(1f, 1f, 1f, 1f);
-            }
-        }
+        public bool CanOpen(PostureType posture) => CardData != null && CardData.CanOpen(posture);
 
         private void OnMouseDown()
         {
-            if (!CanDrag) return;
-
-            PickUp();
+            dragging = CanDrag && UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() != true;
         }
 
         private void OnMouseDrag()
         {
-            if (!CanDrag) return;
+            if (dragging && CanDrag && Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition),
+                out RaycastHit hit, Mathf.Infinity, LayerMask.GetMask("Board")))
+                transform.position = hit.point + Vector3.up;
+        }
 
-            Move();
+        public void CancelDrag()
+        {
+            if (!dragging) return;
+            dragging = false;
+            Rest();
         }
 
         private void OnMouseUp()
         {
+            if (!dragging) return;
+            dragging = false;
+            Rest();
             if (!CanDrag) return;
-
-            Drop();
+            ((PlayerController)OwnerFieldCtrl).Move(slot, StrategyPlan.UnderPointer(Input.mousePosition));
         }
     }
 

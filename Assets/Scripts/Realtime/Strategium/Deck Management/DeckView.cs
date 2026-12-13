@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Card;
 using Card.Posture;
-using Card.Types;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -24,7 +23,8 @@ namespace Strategium
         private GameObject board, dialog;
         private CanvasGroup panel;
         private TMP_Text count, hint, prompt, pageNumber, status, selection, emptyList;
-        private Button copyCode, enter, save, previous, next, clear;
+        private Button copyCode, enter, save, previous, next, clear, profile;
+        private readonly Button[] bots = new Button[3];
         private readonly Button[] rows = new Button[6];
         private Button[] editButtons;
         private readonly Dictionary<CardGenerator, TMP_Text> counters = new();
@@ -153,13 +153,21 @@ namespace Strategium
             GetComponent<Canvas>().sortingOrder = 12;
             RectTransform bar = Stage(manage.transform.parent);
             Label(bar, "덱 구성", 32, 10, 160, 56, 34).color = gold;
-            hint = Label(bar, "", 194, 14, 714, 48);
+            hint = Label(bar, "", 194, 14, 550, 48);
+            profile = Control(bar, "기본 프로필", 762, 16, 162, SwitchProfile);
             Control(bar, "기본 덱", 936, 16, 134, () => Replace(DeckRules.StarterDeck, "기본 덱"));
             Control(bar, "덱 관리", 1082, 16, 144, () => SetActiveBoard(true), slate, manage);
-            enter = Control(bar, "로비 입장", 1238, 16, 170, FindObjectOfType<ServerConnector>().JoinLobby, accent, lobby);
+            enter = Control(bar, "로비 입장", 1238, 16, 170, connector.JoinLobby, accent, lobby);
             BuildFilters(bar);
 
-            count = Label(bar, "", 32, 550, 600, 48, 25);
+            count = Label(bar, "", 32, 550, 430, 48, 25);
+            Label(bar, "봇전", 480, 549, 62, 48, 21).color = gold;
+            string[] levels = { "쉬움", "보통", "어려움" };
+            for (int i = 0; i < levels.Length; i++)
+            {
+                int level = i;
+                bots[i] = Control(bar, levels[i], 548 + i * 115, 552, 105, () => connector.PlayBot(level), accent);
+            }
             clear = Control(bar, "비우기", 934, 552, 112, () => Confirm("현재 덱의 카드를 모두 뺄까요?", inventory.Clear));
             copyCode = Control(bar, "코드 복사", 1058, 552, 146, CopyCode);
             Control(bar, "코드 가져오기", 1216, 552, 192, PasteCode);
@@ -213,13 +221,19 @@ namespace Strategium
 
         private void RefreshInventory()
         {
-            List<CardData> cards = Inventory.Cards;
-            int attacks = cards.Count(data => data.CardType is AttackCard);
+            List<CardData> cards = inventory.Cards;
+            int attacks = cards.Count(data => data.IsAttack);
             count.text = $"내 덱   {cards.Count} / {DeckRules.CardCount}      공격 {attacks}    행동 {cards.Count - attacks}";
             count.color = cards.Count == DeckRules.CardCount ? gold : pale;
-            enter.interactable = save.interactable = copyCode.interactable = DeckRules.IsValid(Inventory.Codes);
+            bool valid = DeckRules.IsValid(inventory.Codes);
+            save.interactable = copyCode.interactable = valid;
+            profile.interactable = !connector.Connection.Online;
+            profile.GetComponentInChildren<TMP_Text>().text =
+                connector.Connection.Profile.Temporary ? "임시 프로필" : "기본 프로필";
+            enter.interactable = valid && !connector.Connection.Online;
+            foreach (var bot in bots) bot.interactable = enter.interactable;
             clear.interactable = cards.Count > 0;
-            hint.text = cards.Count == DeckRules.CardCount ? "덱이 완성되었습니다. 로비에 입장할 수 있습니다." :
+            hint.text = cards.Count == DeckRules.CardCount ? "덱 완성! 봇 난이도를 선택하거나 온라인 로비에 입장하세요." :
                 "클릭 또는 드래그로 선택   •   우클릭으로 상세 보기   •   종류별 최대 3장";
             hint.color = pale;
             foreach (var pair in counters)
@@ -245,6 +259,7 @@ namespace Strategium
             panel = body.gameObject.AddComponent<CanvasGroup>();
             Label(body, "저장한 덱", 36, 22, 240, 50, 30).color = gold;
             Control(body, "새로고침", 284, 26, 138, GetDeckList);
+            Control(body, "프로필 ID 복사", 666, 26, 190, CopyUserId);
             Control(body, "닫기", 872, 26, 112, () => SetActiveBoard(false));
 
             emptyList = Label(body, "저장한 덱이 없습니다.", 36, 228, 386, 46, 21, TextAlignmentOptions.Center);

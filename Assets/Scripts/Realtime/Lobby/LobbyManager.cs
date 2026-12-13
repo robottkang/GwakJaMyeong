@@ -1,102 +1,80 @@
-using System.Collections;
-using System.Collections.Generic;
+using System;
+using System.Linq;
+using Strategium;
+using Swordcraft;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using TMPro;
-using Photon.Pun;
-using Photon.Realtime;
-using System.Linq;
 
 namespace Lobby
 {
-    public class LobbyManager : MonoBehaviourPunCallbacks
+    public partial class LobbyManager : MonoBehaviour
     {
-        private Dictionary<string, RoomInfo> allRooms = new();
-        private string roomSearchText = string.Empty;
-
         [SerializeField]
         private GameObject roomItemPrefab;
         [SerializeField]
         private Transform roomViewContent;
         [SerializeField]
         private TMP_InputField createInput;
+
+        private GameConnection connection;
+        private string roomSearchText = string.Empty;
+        private bool pending;
+
         private void Start()
         {
-            if (PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InLobby)
-                PhotonNetwork.JoinLobby();
+            connection = FindObjectOfType<GameConnection>();
+            if (connection == null || !connection.Online)
+            {
+                SceneManager.LoadScene("Strategium");
+                return;
+            }
+
+            BuildView();
+            connection.Received += OnMessage;
+            connection.StatusChanged += ShowStatus;
+            ShowStatus(connection.ConnectionStatus);
             UpdateRoomView();
         }
 
-        public override void OnConnectedToMaster()
+        private void OnDestroy()
         {
-            if (!PhotonNetwork.InLobby) PhotonNetwork.JoinLobby();
+            if (connection == null) return;
+            connection.Received -= OnMessage;
+            connection.StatusChanged -= ShowStatus;
+        }
+
+        private void OnMessage(ServerMessage message)
+        {
+            if (message.type == "Rooms") UpdateRoomView();
+            if (message.type == "Error") ShowStatus(message.message);
         }
 
         public void CreateRoom()
         {
-            if (createInput.text.Length == 0)
+            if (!DeckRules.TryName(createInput.text, out string room))
             {
-                Debug.Log("input room code to create");
+                ShowStatus("방 이름을 한글, 영문, 숫자, 공백, _와 -로 입력하세요. (1~24자)");
                 return;
             }
-            PhotonNetwork.CreateRoom(createInput.text, new RoomOptions { MaxPlayers = 2 });
+
+            Enter("Create", room);
         }
 
-        public void JoinRoom(string roomName)
+        public void JoinRoom(string roomName) => Enter("Join", roomName);
+
+        private void Enter(string type, string name)
         {
-            PhotonNetwork.JoinRoom(roomName);
+            if (pending || !connection.Connected) return;
+
+            pending = true;
+            status.text = "대기실에 입장하고 있습니다.";
+            connection.Send(new ClientMessage { type = type, room = name });
         }
 
         public void LeaveLobby()
         {
-            if (PhotonNetwork.InLobby)
-                PhotonNetwork.LeaveLobby();
-            else
-                OnLeftLobby();
-        }
-        
-
-        public override void OnJoinedRoom()
-        {
-            PhotonNetwork.LoadLevel("Room");
-        }
-
-        public override void OnJoinRoomFailed(short returnCode, string message)
-        {
-            Debug.Log("Failed to join room: " + message);
-        }
-
-        public override void OnRoomListUpdate(List<RoomInfo> roomList)
-        {
-            foreach (var room in roomList)
-            {
-                if (room.RemovedFromList)
-                    allRooms.Remove(room.Name);
-                else
-                    allRooms[room.Name] = room;
-            }
-
-            UpdateRoomView();
-        }
-
-        public void UpdateRoomView()
-        {
-            Transform content = roomViewContent.GetChild(0);
-            foreach (RoomItem item in content.GetComponentsInChildren<RoomItem>())
-            {
-                item.gameObject.SetActive(false);
-                Destroy(item.gameObject);
-            }
-
-            foreach (var room in allRooms.Values.OrderBy(room => room.Name))
-            {
-                if (!room.IsVisible || !room.IsOpen ||
-                    (room.MaxPlayers > 0 && room.PlayerCount >= room.MaxPlayers)) continue;
-                if (room.Name.IndexOf(roomSearchText, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-
-                RoomItem item = Instantiate(roomItemPrefab, content).GetComponent<RoomItem>();
-                item.SetRoomName(room.Name);
-            }
+            connection.BackToDeck();
         }
 
         public void SearchRoom(TMP_InputField searchText)
@@ -105,15 +83,32 @@ namespace Lobby
             UpdateRoomView();
         }
 
-        public override void OnLeftLobby()
+        public void UpdateRoomView()
         {
-            SceneManager.LoadScene(0);
-        }
+            var content = (RectTransform)roomViewContent.GetChild(0);
+            foreach (RoomItem item in content.GetComponentsInChildren<RoomItem>())
+            {
+                item.gameObject.SetActive(false);
+                Destroy(item.gameObject);
+            }
 
-        public override void OnDisconnected(DisconnectCause cause)
-        {
-            Debug.LogError(cause);
-            SceneManager.LoadScene(0);
+            int count = 0;
+            foreach (var room in connection.Rooms.OrderBy(room => room.name))
+            {
+                if (room.playing || room.players >= 2) continue;
+                if (room.name.IndexOf(roomSearchText, StringComparison.OrdinalIgnoreCase) < 0) continue;
+
+                RoomItem item = Instantiate(roomItemPrefab, content).GetComponent<RoomItem>();
+                item.Initialize(room, font, JoinRoom);
+                count++;
+            }
+
+            content.sizeDelta = new Vector2(0, Mathf.Max(0, count * 66 - 8));
+            content.anchoredPosition = Vector2.zero;
+            roomsTitle.text = $"참가 가능한 방   {count}";
+            empty.text = roomSearchText.Length == 0 ? "대기 중인 방이 없습니다. 새 방을 만들어 보세요." :
+                "검색한 이름과 일치하는 방이 없습니다.";
+            empty.gameObject.SetActive(count == 0);
         }
     }
 }

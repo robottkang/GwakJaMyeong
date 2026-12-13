@@ -9,16 +9,8 @@ namespace Room
 {
     public class CameraManager : MonoBehaviour
     {
-        private static CameraManager instance;
         [SerializeField]
         private Camera mainCamera;
-
-        public static CameraManager Instance => instance;
-
-        private void Awake()
-        {
-            instance = this;
-        }
 
         public async UniTask TurnCamera(float duration)
         {

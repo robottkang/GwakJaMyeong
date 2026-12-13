@@ -1,48 +1,46 @@
+using Room;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using Room;
 
 namespace Card
 {
     public class RoomCard : DraggableCard
     {
-        private bool CanDrag => PhaseManager.CurrentPhase == Phase.StrategyPlan && !PlayerController.Instance.IsReadyPlanCard;
+        private PlayerController player;
+        private int index;
+        private Transform hand;
+
+        public void Initialize(PlayerController player, int index, CardData data)
+        {
+            this.player = player;
+            this.index = index;
+            hand = transform.parent;
+            image.raycastTarget = true;
+            CardData = data;
+        }
 
         public override void OnBeginDrag(PointerEventData eventData)
         {
-            if (!CanDrag) return;
-
-            base.OnBeginDrag(eventData);
-        }
-
-        public override void OnEndDrag(PointerEventData eventData)
-        {
-            if (!CanDrag) return;
-
-            base.OnEndDrag(eventData);
-
-            Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo, Mathf.Infinity, LayerMask.GetMask("Plan Field"));
-
-            StrategyPlan strategyPlan;
-            if (hitInfo.collider != null && (strategyPlan = hitInfo.collider.GetComponentInParent<StrategyPlan>()).PlacedPlanCardOnTop == null)
-            {
-                PlanCard planCard = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
-                planCard.Initialize(CardData, PlayerController.Instance);
-                strategyPlan.PlaceCard(planCard.gameObject);
-                ObjectPool.ReturnObject("Hand Pool", gameObject);
-            }
-            else
-            {
-                ObjectPool.ReturnObject("Hand Pool", gameObject);
-                HandManager.Instance.AddCard(CardData);
-            }
+            if (player.CanPlan) base.OnBeginDrag(eventData);
         }
 
         public override void OnDrag(PointerEventData eventData)
         {
-            if (!CanDrag) return;
+            if (player.CanPlan) base.OnDrag(eventData);
+        }
 
-            base.OnDrag(eventData);
+        public void CancelDrag()
+        {
+            image.raycastTarget = true;
+            if (transform.parent != hand) transform.SetParent(hand, false);
+        }
+
+        public override void OnEndDrag(PointerEventData eventData)
+        {
+            if (!isActiveAndEnabled || image.raycastTarget) return;
+            base.OnEndDrag(eventData);
+            if (player.Place(index, StrategyPlan.UnderPointer(eventData.position))) return;
+            transform.SetParent(hand, false);
         }
     }
 }

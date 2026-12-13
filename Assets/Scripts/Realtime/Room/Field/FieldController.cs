@@ -1,61 +1,40 @@
+using Card;
+using Swordcraft;
+using System.Collections.Generic;
 using UnityEngine;
-using Photon.Pun;
 
 namespace Room
 {
-    public abstract class FieldController : MonoBehaviourPun
+    public abstract class FieldController : MonoBehaviour
     {
-        [Space, SerializeField, ReadOnly]
-        protected UserType selfUserType = UserType.None;
-
-        [Header("- References")]
         [SerializeField]
-        private StrategyPlan[] strategyPlans = new StrategyPlan[3];
+        private StrategyPlan[] strategyPlans;
         [SerializeField]
-        protected PostureController postureCtrl;
+        private PostureController postureCtrl;
+        [SerializeField]
+        private CardStackController deck, dust;
 
-        private FieldState state = new();
-
-        public static bool IsChangingAnyPosture => PlayerController.Instance.PostureCtrl.IsPostureChanging
-            || OpponentController.Instance.PostureCtrl.IsPostureChanging;
-
-        public int Hp => state.Hp;
-        public string DisplayName => this is PlayerController ? "나" : "상대";
-        public UserType SelfUserType => selfUserType;
+        public int Hp { get; private set; } = 10;
         public PostureController PostureCtrl => postureCtrl;
         public StrategyPlan[] StrategyPlans => strategyPlans;
-        public Card.PlanCard CurrentCard => strategyPlans[DuelManager.StrategyPlanOrder].PlacedPlanCardOnTop;
-        public abstract FieldController OpponentField { get; }
+        public PlanCard GetCard(int index) => strategyPlans[index].PlacedPlanCardOnTop;
 
-        public void SetUserType(UserType userType)
+        public void Initialize(ObjectPool pool, Dictionary<string, CardData> cards)
         {
-            selfUserType = userType;
-            state = DuelManager.Instance.State.GetField(userType);
-            postureCtrl.PostureCard.Bind(state);
+            foreach (var plan in strategyPlans)
+                plan.Initialize(pool, cards, this);
         }
 
-        public Card.PlanCard GetCard(int index)
+        public void Show(DuelField field, int postures, bool keepDraft)
         {
-            return strategyPlans[index].PlacedPlanCardOnTop;
-        }
+            Hp = field.hp;
+            postureCtrl.Show(field.posture, postures);
+            deck.SetCount(field.deckCount);
+            dust.SetCount(field.discardCount);
+            if (keepDraft) return;
 
-        public void PlaceCard(GameObject planCard)
-        {
-            strategyPlans[DuelManager.StrategyPlanOrder].PlaceCard(planCard);
-        }
-
-        public virtual void ApplyDamage(int damage)
-        {
-            if (DuelManager.Instance.HasGameEnded || DuelManager.Instance.HasLethalDamage) return;
-
-            int before = Hp;
-            state.ApplyDamage(damage);
-            UI.DuelDisplay.Log($"[{DisplayName}] 체력 {before} → {Hp}");
-
-            if (Hp <= 0)
-            {
-                DuelManager.Instance.OnLethalDamage(this);
-            }
+            for (int i = 0; i < strategyPlans.Length; ++i)
+                strategyPlans[i].Show(field, i);
         }
     }
 }

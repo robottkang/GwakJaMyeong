@@ -11,33 +11,34 @@ namespace Strategium
         [SerializeField]
         private TMP_InputField userSearchField;
         private Inventory inventory;
+        private ServerConnector connector;
         private DeckService service;
         private readonly List<SavedDeck> decks = new();
         private SavedDeck selected;
         private int page;
         private bool busy;
         private Action confirmed;
-        private static DeckManager current;
         private int escapeFrame = -1;
 
-        public static bool IsUsingEscape => current != null && (current.board.activeSelf ||
-            current.dialog.activeSelf || current.escapeFrame == Time.frameCount);
+        public bool IsUsingEscape => board != null && (board.activeSelf || dialog.activeSelf || escapeFrame == Time.frameCount);
 
-        public void Initialize(Inventory target)
+        public void Initialize(Inventory target, ServerConnector connector)
         {
             inventory = target;
+            this.connector = connector;
             gameObject.SetActive(true);
-            service = new DeckService(destroyCancellationToken);
+            service = new DeckService(destroyCancellationToken, connector.Connection.Profile);
             BuildView();
-            current = this;
             inventory.OnChanged += RefreshInventory;
+            connector.Connection.StatusChanged += ShowConnectionStatus;
             RefreshInventory();
         }
 
         private void OnDestroy()
         {
-            if (current == this) current = null;
             if (inventory != null) inventory.OnChanged -= RefreshInventory;
+            if (connector != null && connector.Connection != null)
+                connector.Connection.StatusChanged -= ShowConnectionStatus;
         }
 
         private void Update()
@@ -70,6 +71,34 @@ namespace Strategium
                 Show(decks.Count == 0 ? "저장된 덱이 없습니다. 이름을 입력하고 현재 덱을 저장하세요." :
                     "목록에서 덱을 선택하면 불러오기와 편집이 가능합니다.");
             }).Forget();
+        }
+
+        private void CopyUserId()
+        {
+            Run(async () =>
+            {
+                GUIUtility.systemCopyBuffer = await service.GetUserId();
+                Show("이전 덱을 가져올 때 사용할 프로필 ID를 복사했습니다.");
+            }).Forget();
+        }
+
+        private void SwitchProfile()
+        {
+            if (busy || connector.Connection.Online) return;
+
+            connector.Connection.Profile.Switch();
+            decks.Clear();
+            SelectDeck(null);
+            RefreshInventory();
+            Show(connector.Connection.Profile.Temporary ?
+                "임시 프로필의 덱은 게임을 종료하면 다시 불러올 수 없습니다." :
+                "이 기기에 저장한 기본 프로필로 돌아왔습니다.");
+        }
+
+        private void ShowConnectionStatus(string message)
+        {
+            RefreshInventory();
+            if (!string.IsNullOrEmpty(message)) Show(message, !connector.Connection.Online);
         }
 
         private async UniTask Run(Func<UniTask> operation)
@@ -137,7 +166,7 @@ namespace Strategium
         {
             if (!TryName(out string name)) return;
 
-            string[] cards = copy ? selected.cards : Inventory.Codes;
+            string[] cards = copy ? selected.cards : inventory.Codes;
             if (!DeckRules.IsValid(cards))
             {
                 Show("카드 11장을 선택하면 저장할 수 있습니다.", true);
@@ -214,13 +243,13 @@ namespace Strategium
                 Show($"'{name}' 적용 완료");
             }
 
-            if (Inventory.Content.Length == 0) Apply();
+            if (inventory.Content.Length == 0) Apply();
             else Confirm($"현재 카드 구성을 '{name}'으로 교체할까요?", Apply);
         }
 
         private void CopyCode()
         {
-            string code = DeckRules.Encode(Inventory.Codes);
+            string code = DeckRules.Encode(inventory.Codes);
             if (code.Length == 0) return;
             GUIUtility.systemCopyBuffer = code;
             Show("덱 코드를 클립보드에 복사했습니다.");

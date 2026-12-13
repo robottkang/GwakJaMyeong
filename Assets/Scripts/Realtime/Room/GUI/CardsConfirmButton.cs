@@ -6,49 +6,37 @@ namespace Room.UI
 {
     public class CardsConfirmButton : MonoBehaviour
     {
+        private static readonly Color surface = new Color32(30, 101, 95, 255);
+        private PlayerController player;
+        private CanvasGroup group;
         private Image image;
-        private CanvasGroup canvasGroup;
-        private Vector3 originPosition;
 
-        private void Awake()
+        public void Initialize(PlayerController player)
         {
-            gameObject.SetActive(false);
+            this.player = player;
+            group = GetComponent<CanvasGroup>();
             image = GetComponent<Image>();
-            (canvasGroup = GetComponent<CanvasGroup>()).alpha = 0f;
-
-            PhaseEventBus.Subscribe(Phase.GameOver, () => gameObject.SetActive(false));
-            PhaseEventBus.Subscribe(Phase.StrategyPlan, () =>
-            {
-                gameObject.SetActive(true);
-                canvasGroup.DOFade(1f, 0.5f);
-            });
+            GetComponentInChildren<TMPro.TMP_Text>().color = Color.white;
+            gameObject.SetActive(false);
         }
 
-        private void Start()
+        public void Show(bool visible)
         {
-            originPosition = transform.position;
+            if (gameObject.activeSelf == visible) return;
+            group.DOKill();
+            image.DOKill();
+            image.color = surface;
+            gameObject.SetActive(visible);
+            if (!visible) return;
+            group.alpha = 0f;
+            group.DOFade(1f, 0.25f);
         }
 
         public void TrySendPlanCards()
         {
-            if (PlayerController.Instance.IsReadyPlanCard) return;
-
-            for (int i = 0; i < PlayerController.Instance.StrategyPlans.Length; i++)
-            {
-                if (PlayerController.Instance.GetCard(i) == null)
-                {
-                    transform.position = originPosition;
-                    transform.DOShakePosition(0.4f, 3f, 10, 90f, false, true);
-                    image.DOColor(Color.red, 0.2f)
-                        .OnComplete(() => image.DOColor(Color.white, 0.5f));
-                    return;
-                }
-            }
-
-            if (!PlayerController.Instance.SendPlanCards()) return;
-
-            canvasGroup.DOFade(0f, 0.5f)
-                .OnComplete(() => gameObject.SetActive(false));
+            if (!player.CanPlan || player.Confirm()) return;
+            image.DOKill();
+            image.DOColor(Color.red, 0.15f).OnComplete(() => image.DOColor(surface, 0.35f));
         }
     }
 }

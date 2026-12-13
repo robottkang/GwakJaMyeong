@@ -50,6 +50,13 @@ namespace Room
             }
         }
 
+        public void SetCount(int count)
+        {
+            int delta = count - (lastCardIndex + 1);
+            if (delta > 0) StackCard(delta);
+            else if (delta < 0) DrawCard(-delta);
+        }
+
         public void DrawCard(int count)
         {
             while (count > 0 && lastCardIndex >= 0)
