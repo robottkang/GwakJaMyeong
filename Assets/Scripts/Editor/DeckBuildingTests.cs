@@ -1,5 +1,4 @@
 using Card;
-using Card.Posture;
 using Cysharp.Threading.Tasks;
 using Button = UnityEngine.UI.Button;
 using NUnit.Framework;
@@ -58,7 +57,7 @@ public class DeckBuildingTests
     }
 
     [UnityTest]
-    public IEnumerator PresetFiltersAndClearKeepTheSamePhysicalCards()
+    public IEnumerator TypeFiltersAndClearKeepTheSamePhysicalCards()
     {
         yield return new EnterPlayMode();
         yield return SceneManager.LoadSceneAsync("Strategium");
@@ -66,13 +65,16 @@ public class DeckBuildingTests
 
         Button enter = GameObject.Find("Enter Button").GetComponent<Button>();
         Assert.IsFalse(enter.interactable);
-        GameObject.Find("공격").GetComponent<Button>().onClick.Invoke();
-        GameObject.Find("옥스").GetComponent<Button>().onClick.Invoke();
-        CardGenerator[] slots = Object.FindObjectsOfType<CardGenerator>();
+        var slots = Object.FindObjectsOfType<CardGenerator>();
+        var cards = Object.FindObjectsOfType<DeckBuildingCard>();
         Assert.IsNotEmpty(slots);
-        Assert.IsTrue(slots.All(slot => slot.CardData.IsAttack && slot.CardData.CanOpen(PostureType.Ochs)));
+        Assert.AreEqual(slots.Length * DeckRules.CopyLimit, cards.Length);
+        GameObject.Find("Attack Filter").GetComponent<Button>().onClick.Invoke();
+        CollectionAssert.AreEquivalent(slots.Where(slot => slot.CardData.IsAttack), Object.FindObjectsOfType<CardGenerator>());
+        GameObject.Find("Action Filter").GetComponent<Button>().onClick.Invoke();
+        CollectionAssert.AreEquivalent(slots.Where(slot => !slot.CardData.IsAttack), Object.FindObjectsOfType<CardGenerator>());
 
-        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().TryLoad(DeckRules.StarterDeck));
         yield return null;
 
         CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Object.FindObjectOfType<Inventory>().Codes);
@@ -86,22 +88,23 @@ public class DeckBuildingTests
         Assert.IsFalse(Object.FindObjectOfType<Inventory>().TryLoad(invalid));
         CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Object.FindObjectOfType<Inventory>().Codes);
 
-        Button clear = GameObject.Find("비우기").GetComponent<Button>();
+        Button clear = GameObject.Find("Clear Deck Button").GetComponent<Button>();
         clear.onClick.Invoke();
         Assert.IsTrue(Object.FindObjectOfType<DeckManager>().IsUsingEscape);
-        GameObject.Find("취소").GetComponent<Button>().onClick.Invoke();
+        GameObject.Find("Cancel Button").GetComponent<Button>().onClick.Invoke();
         Assert.IsFalse(Object.FindObjectOfType<DeckManager>().IsUsingEscape);
         Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().Content.Length);
         clear.onClick.Invoke();
-        GameObject.Find("확인").GetComponent<Button>().onClick.Invoke();
+        GameObject.Find("Confirm Button").GetComponent<Button>().onClick.Invoke();
         Assert.IsEmpty(Object.FindObjectOfType<Inventory>().Content);
         Assert.IsFalse(enter.interactable);
-        Object.FindObjectOfType<DeckManager>().Filter(null, PostureType.None);
+        GameObject.Find("All Filter").GetComponent<Button>().onClick.Invoke();
         yield return null;
 
-        Assert.AreEqual(42, Object.FindObjectsOfType<DeckBuildingCard>().Length);
-        foreach (var slot in Object.FindObjectsOfType<CardGenerator>())
-            Assert.AreEqual(3, slot.GetComponentsInChildren<DeckBuildingCard>().Length);
+        CollectionAssert.AreEquivalent(slots, Object.FindObjectsOfType<CardGenerator>());
+        CollectionAssert.AreEquivalent(cards, Object.FindObjectsOfType<DeckBuildingCard>());
+        foreach (var slot in slots)
+            Assert.AreEqual(DeckRules.CopyLimit, slot.GetComponentsInChildren<DeckBuildingCard>().Length);
     }
 
     [UnityTest]

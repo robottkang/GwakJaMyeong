@@ -18,7 +18,7 @@ namespace Strategium
         private int page;
         private bool busy;
         private Action confirmed;
-        public bool IsUsingEscape => board != null && (board.activeSelf || dialog.activeSelf);
+        public bool IsUsingEscape => board != null && (board.activeSelf || dialog.activeSelf || trainingPanel.activeSelf);
 
         public void Initialize(Inventory target, ServerConnector connector)
         {
@@ -42,7 +42,8 @@ namespace Strategium
         {
             if (!IsUsingEscape) return false;
             if (busy) return true;
-            if (confirmed != null) Cancel();
+            if (trainingPanel.activeSelf) trainingPanel.SetActive(false);
+            else if (confirmed != null) Cancel();
             else SetActiveBoard(false);
             return true;
         }

@@ -29,7 +29,24 @@ namespace Card
 
         public override void OnBeginDrag(PointerEventData eventData)
         {
+            Vector2 delta = eventData.position - eventData.pressPosition;
+            if (!addedToInventory && eventData.button == PointerEventData.InputButton.Left &&
+                Mathf.Abs(delta.x) > Mathf.Abs(delta.y) && GetComponentInParent<CardTableScroll>() is CardTableScroll table)
+            {
+                // 가로 드래그의 이동과 드롭은 카드 대신 스크롤 영역으로 전달한다.
+                eventData.eligibleForClick = false;
+                eventData.pointerDrag = table.gameObject;
+                ExecuteEvents.Execute(table.gameObject, eventData, ExecuteEvents.initializePotentialDrag);
+                ExecuteEvents.Execute(table.gameObject, eventData, ExecuteEvents.beginDragHandler);
+                return;
+            }
+
+            RectTransform rect = (RectTransform)transform;
+            Vector2 dragSize = rect.rect.size;
             base.OnBeginDrag(eventData);
+            rect.anchorMin = rect.anchorMax = Vector2.one * 0.5f;
+            rect.sizeDelta = dragSize;
+            rect.position = PrevPosition;
             addedToInventory = false;
         }
 

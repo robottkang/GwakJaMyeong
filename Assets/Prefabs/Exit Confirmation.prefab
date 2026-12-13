@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 7424991565875131701}
   - component: {fileID: 859282419135053735}
   m_Layer: 0
-  m_Name: "\uB098\uAC00\uAE30"
+  m_Name: Accept Button
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -731,7 +731,7 @@ GameObject:
   - component: {fileID: 508035645560823586}
   - component: {fileID: 7495266785202795670}
   m_Layer: 0
-  m_Name: "\uCDE8\uC18C"
+  m_Name: Cancel Button
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

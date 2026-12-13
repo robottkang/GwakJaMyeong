@@ -44,16 +44,25 @@ public class EscapeTests
         var display = Object.FindObjectOfType<DisplayManager>();
         var deck = Object.FindObjectOfType<DeckManager>();
         var card = Object.FindObjectOfType<DeckBuildingCard>().gameObject;
-        var preset = GameObject.Find("기본 덱").GetComponent<Button>();
+        var training = GameObject.Find("Training Button").GetComponent<Button>();
         Assert.IsTrue(display.TryDisplay(card));
         yield return null;
-        Assert.IsTrue(FirstHit(preset.transform).IsChildOf(display.transform));
+        Assert.IsTrue(FirstHit(training.transform).IsChildOf(display.transform));
         game.HandleEscape();
         Assert.IsFalse(display.IsDisplaying);
         Assert.IsFalse(game.IsConfirming);
 
-        preset.onClick.Invoke();
-        GameObject.Find("비우기").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().TryLoad(DeckRules.StarterDeck));
+        training.onClick.Invoke();
+        Assert.IsTrue(deck.IsUsingEscape);
+        Assert.IsNotNull(GameObject.Find("Training Panel"));
+        Assert.IsFalse(display.TryDisplay(card));
+        game.HandleEscape();
+        Assert.IsFalse(deck.IsUsingEscape);
+        Assert.IsNull(GameObject.Find("Training Panel"));
+        Assert.IsFalse(game.IsConfirming);
+
+        GameObject.Find("Clear Deck Button").GetComponent<Button>().onClick.Invoke();
         Assert.IsTrue(deck.IsUsingEscape);
         game.HandleEscape();
         Assert.IsFalse(deck.IsUsingEscape);
@@ -64,7 +73,7 @@ public class EscapeTests
         Assert.IsTrue(game.IsConfirming);
         Assert.IsFalse(display.TryDisplay(card));
         yield return null;
-        Assert.IsTrue(FirstHit(preset.transform).IsChildOf(GameObject.Find("Exit Confirmation").transform));
+        Assert.IsTrue(FirstHit(training.transform).IsChildOf(GameObject.Find("Exit Confirmation").transform));
         game.HandleEscape();
         Assert.IsFalse(game.IsConfirming);
         Assert.AreEqual("Strategium", SceneManager.GetActiveScene().name);
@@ -76,8 +85,9 @@ public class EscapeTests
         yield return new EnterPlayMode();
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
-        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
-        GameObject.Find("보통").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().TryLoad(DeckRules.StarterDeck));
+        GameObject.Find("Training Button").GetComponent<Button>().onClick.Invoke();
+        GameObject.Find("Normal Button").GetComponent<Button>().onClick.Invoke();
         yield return null;
         yield return null;
         Object.FindObjectOfType<ReadyButton>().Ready();
@@ -97,7 +107,7 @@ public class EscapeTests
         Assert.AreEqual("Room", SceneManager.GetActiveScene().name);
         Object.FindObjectOfType<RoomManager>().RequestLeave();
         Assert.IsTrue(game.IsConfirming);
-        GameObject.Find("Exit Confirmation/Shade/Dialog/나가기").GetComponent<Button>().onClick.Invoke();
+        GameObject.Find("Exit Confirmation/Shade/Dialog/Accept Button").GetComponent<Button>().onClick.Invoke();
         yield return null;
         yield return null;
         Assert.AreEqual("Strategium", SceneManager.GetActiveScene().name);
@@ -113,7 +123,7 @@ public class EscapeTests
 
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
-        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().TryLoad(DeckRules.StarterDeck));
         Object.FindObjectOfType<ServerConnector>().JoinLobby();
         float until = Time.realtimeSinceStartup + 15f;
         while (SceneManager.GetActiveScene().name != "Lobby" && Time.realtimeSinceStartup < until)

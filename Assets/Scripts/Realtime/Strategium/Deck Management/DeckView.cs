@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Card;
-using Card.Posture;
 using TMPro;
 using UnityEngine;
 using Button = UnityEngine.UI.Button;
@@ -14,8 +13,14 @@ namespace Strategium
         [Header("덱 구성")]
         [SerializeField] private Transform cardTable;
         [SerializeField] private TMP_Text count, hint;
-        [SerializeField] private Button profile, preset, manage, enter, clear, copyCode, pasteCode;
-        [SerializeField] private Button[] bots, types, postures;
+        [SerializeField] private Button profile, manage, enter, clear, copyCode, pasteCode;
+        [SerializeField] private Button[] types;
+        [SerializeField] private CardTableScroll cardScroll;
+
+        [Header("훈련장")]
+        [SerializeField] private Button training, closeTraining;
+        [SerializeField] private GameObject trainingPanel;
+        [SerializeField] private Button[] bots;
 
         [Header("덱 관리")]
         [SerializeField] private GameObject board;
@@ -38,14 +43,13 @@ namespace Strategium
         [SerializeField] private Color warning = new Color32(255, 169, 143, 255);
 
         private CardGenerator[] slots;
-        private bool? attack;
-        private PostureType posture;
 
         private void BindView()
         {
             slots = cardTable.GetComponentsInChildren<CardGenerator>(true);
             profile.onClick.AddListener(SwitchProfile);
-            preset.onClick.AddListener(() => Replace(DeckRules.StarterDeck, "기본 덱"));
+            training.onClick.AddListener(() => trainingPanel.SetActive(training.IsInteractable()));
+            closeTraining.onClick.AddListener(() => trainingPanel.SetActive(false));
             manage.onClick.AddListener(() => SetActiveBoard(true));
             enter.onClick.AddListener(connector.JoinLobby);
             clear.onClick.AddListener(() => Confirm("현재 덱의 카드를 모두 뺄까요?", inventory.Clear));
@@ -60,12 +64,7 @@ namespace Strategium
             for (int i = 0; i < types.Length; i++)
             {
                 int index = i;
-                types[i].onClick.AddListener(() => Filter(index == 0 ? null : index == 1, posture));
-            }
-            for (int i = 0; i < postures.Length; i++)
-            {
-                PostureType value = i == 0 ? PostureType.None : (PostureType)(1 << (i - 1));
-                postures[i].onClick.AddListener(() => Filter(attack, value));
+                types[i].onClick.AddListener(() => Filter(index == 0 ? null : index == 1));
             }
 
             refresh.onClick.AddListener(GetDeckList);
@@ -91,21 +90,19 @@ namespace Strategium
                 Cancel();
                 action?.Invoke();
             });
+            trainingPanel.SetActive(false);
             SelectDeck(null);
             SetActiveBoard(false);
         }
 
-        public void Filter(bool? isAttack, PostureType required)
+        public void Filter(bool? isAttack)
         {
-            attack = isAttack;
-            posture = required;
             foreach (var slot in slots)
-                slot.gameObject.SetActive(DeckRules.Matches(slot.CardData, attack, posture));
+                slot.gameObject.SetActive(!isAttack.HasValue || slot.CardData.IsAttack == isAttack.Value);
 
             foreach (var button in types) button.image.color = slate;
-            foreach (var button in postures) button.image.color = slate;
-            types[attack == null ? 0 : attack.Value ? 1 : 2].image.color = accent;
-            postures[Array.IndexOf(Enum.GetValues(typeof(PostureType)), posture)].image.color = accent;
+            types[isAttack == null ? 0 : isAttack.Value ? 1 : 2].image.color = accent;
+            cardScroll.ResetPosition();
         }
 
         private void RefreshInventory()
@@ -119,11 +116,12 @@ namespace Strategium
             profile.interactable = !connector.Connection.Online;
             profile.GetComponentInChildren<TMP_Text>().text =
                 connector.Connection.Profile.Temporary ? "임시 프로필" : "기본 프로필";
-            enter.interactable = valid && !connector.Connection.Online;
+            training.interactable = enter.interactable = valid && !connector.Connection.Online;
+            if (!training.interactable) trainingPanel.SetActive(false);
             foreach (var bot in bots) bot.interactable = enter.interactable;
             clear.interactable = cards.Count > 0;
-            hint.text = cards.Count == DeckRules.CardCount ? "덱 완성! 봇 난이도를 선택하거나 온라인 로비에 입장하세요." :
-                "클릭 또는 드래그로 선택   •   우클릭으로 상세 보기   •   종류별 최대 3장";
+            hint.text = valid ? "덱 완성! 훈련장에서 봇과 대전하거나 로비에 입장하세요." :
+                $"카드를 클릭하거나 덱으로 끌어 놓으세요.   •   종류별 최대 {DeckRules.CopyLimit}장";
             hint.color = pale;
             foreach (var slot in slots)
             {

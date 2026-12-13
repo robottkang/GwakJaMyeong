@@ -1,8 +1,6 @@
 using System;
 using System.Text;
 using System.Text.RegularExpressions;
-using Card;
-using Card.Posture;
 using Swordcraft;
 
 namespace Strategium
@@ -19,12 +17,6 @@ namespace Strategium
         {
             name = (input ?? string.Empty).Trim().Normalize(NormalizationForm.FormC);
             return Regex.IsMatch(name, @"\A[가-힣a-zA-Z0-9 _-]{1,24}\z");
-        }
-
-        public static bool Matches(CardData data, bool? attack, PostureType posture)
-        {
-            if (attack.HasValue && attack.Value != data.IsAttack) return false;
-            return posture == PostureType.None || data.CanOpen(posture);
         }
 
         public static string Encode(string[] cards)

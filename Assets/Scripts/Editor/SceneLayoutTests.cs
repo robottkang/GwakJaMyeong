@@ -15,7 +15,7 @@ using UnityEngine.UI;
 
 public class SceneLayoutTests
 {
-    [TestCase("Strategium", typeof(DeckManager), "preset", "cardTable", "board", "dialog")]
+    [TestCase("Strategium", typeof(DeckManager), "training", "trainingPanel", "closeTraining", "cardScroll", "cardTable", "board", "dialog")]
     [TestCase("Lobby", typeof(LobbyManager), "refreshButton", "searchInput", "roomItemPrefab", "roomViewContent")]
     [TestCase("Room", typeof(DuelDisplay), "panel", "history", "postureRow", "notice")]
     public void FixedControlsAreSavedInScene(string name, System.Type type, params string[] fields)
@@ -43,6 +43,18 @@ public class SceneLayoutTests
             }
 
             if (name != "Strategium") return;
+            foreach (var item in roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true)))
+                Assert.IsFalse(item.name.Any(c => c >= '가' && c <= '힣'), item.name);
+
+            var layout = roots.Single(root => root.name == "UI Canvas").transform.Find("Deck Layout");
+            var buttons = layout.GetComponentsInChildren<Button>()
+                .Select(button => (RectTransform)button.transform).OrderBy(rect => rect.anchoredPosition.x).ToArray();
+            float filterY = ((RectTransform)layout.Find("All Filter")).anchoredPosition.y;
+            CollectionAssert.AreEqual(new[] { "All Filter", "Attack Filter", "Action Filter" },
+                buttons.Where(rect => Mathf.Approximately(rect.anchoredPosition.y, filterY)).Select(rect => rect.name));
+            CollectionAssert.AreEqual(new[] { "Profile Button", "Training Button", "Enter Button" },
+                buttons.Where(rect => rect.anchoredPosition.y > filterY).Select(rect => rect.name));
+
             var slots = roots.SelectMany(root => root.GetComponentsInChildren<CardGenerator>(true)).ToArray();
             Assert.IsNotEmpty(slots);
             foreach (var slot in slots)
