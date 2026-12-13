@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 namespace UI
 {
@@ -10,10 +9,11 @@ namespace UI
     {
         [SerializeField]
         private List<GameObject> infoPanels = null;
+        [SerializeField]
+        private GameObject shade;
 
         private readonly List<IInfoDisplay> infoDisplays = new();
         private IInfoDisplay displayingPanel;
-        private GameObject shade;
         public bool IsDisplaying => displayingPanel != null;
 
         protected override void Awake()
@@ -23,17 +23,6 @@ namespace UI
 
             SceneManager.activeSceneChanged += ResetDisplay;
 
-            // 상세 보기를 읽는 동안 뒤쪽의 카드나 자세 선택으로 클릭이 넘어가지 않게 한다.
-            GetComponent<Canvas>().sortingOrder = 20;
-            if (!TryGetComponent<GraphicRaycaster>(out _)) gameObject.AddComponent<GraphicRaycaster>();
-            shade = new GameObject("Detail Shade", typeof(RectTransform));
-            var rect = (RectTransform)shade.transform;
-            rect.SetParent(transform, false);
-            rect.SetAsFirstSibling();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            shade.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
             shade.SetActive(false);
         }
 

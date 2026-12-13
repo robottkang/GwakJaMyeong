@@ -9,32 +9,26 @@ namespace Lobby
 {
     public class RoomItem : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
     {
+        [SerializeField]
+        private TMP_Text roomNameText;
+        [SerializeField]
+        private TMP_Text playersText;
+        [SerializeField]
+        private Image background;
+        [SerializeField]
+        private Color hoverColor;
+
         private string roomName;
         private Action<string> join;
-        private Image background;
+        private Color normalColor;
 
-        public void Initialize(RoomInfo room, TMP_FontAsset font, Action<string> join)
+        public void Initialize(RoomInfo room, Action<string> join)
         {
             roomName = room.name;
             this.join = join;
-            ((RectTransform)transform).sizeDelta = new Vector2(676, 58);
-            background = GetComponent<Image>();
-            background.sprite = null;
-            background.color = LobbyManager.Slate;
-
-            TMP_Text label = GetComponentInChildren<TMP_Text>();
-            label.font = font;
-            label.color = Color.white;
-            label.enableAutoSizing = false;
-            label.fontSize = 20;
-            label.alignment = TextAlignmentOptions.Left;
-            label.richText = false;
-            label.text = roomName;
-
-            TMP_Text action = Instantiate(label, transform);
-            action.alignment = TextAlignmentOptions.Right;
-            action.color = LobbyManager.Gold;
-            action.text = $"{room.players} / 2     참가  >";
+            normalColor = background.color;
+            roomNameText.text = roomName;
+            playersText.text = $"{room.players} / 2";
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -45,12 +39,12 @@ namespace Lobby
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (background != null) background.color = LobbyManager.Accent;
+            background.color = hoverColor;
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            if (background != null) background.color = LobbyManager.Slate;
+            background.color = normalColor;
         }
     }
 }

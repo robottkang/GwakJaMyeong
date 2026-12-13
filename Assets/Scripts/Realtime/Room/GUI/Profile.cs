@@ -17,8 +17,6 @@ namespace Room.UI
         private void Awake()
         {
             side = fieldController is PlayerController ? "나" : "상대";
-            hp.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/NanumGothic SDF");
-            hp.fontSize = 23;
         }
 
         private void Update()

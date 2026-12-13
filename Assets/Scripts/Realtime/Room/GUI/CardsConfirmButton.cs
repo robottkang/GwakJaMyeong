@@ -6,7 +6,7 @@ namespace Room.UI
 {
     public class CardsConfirmButton : MonoBehaviour
     {
-        private static readonly Color surface = new Color32(30, 101, 95, 255);
+        private Color surface;
         private PlayerController player;
         private CanvasGroup group;
         private Image image;
@@ -16,7 +16,7 @@ namespace Room.UI
             this.player = player;
             group = GetComponent<CanvasGroup>();
             image = GetComponent<Image>();
-            GetComponentInChildren<TMPro.TMP_Text>().color = Color.white;
+            surface = image.color;
             gameObject.SetActive(false);
         }
 

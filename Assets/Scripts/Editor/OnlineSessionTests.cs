@@ -15,7 +15,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 public class GameProfileTests
@@ -61,7 +60,7 @@ public class OnlineSessionTests
 
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
-        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().TryLoad(DeckRules.StarterDeck));
         GameConnection client = Object.FindObjectOfType<GameConnection>();
         Object.FindObjectOfType<ServerConnector>().JoinLobby();
 

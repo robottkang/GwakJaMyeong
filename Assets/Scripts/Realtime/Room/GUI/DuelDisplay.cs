@@ -4,19 +4,28 @@ using Card.Posture;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using UGUI = UnityEngine.UI;
 
 namespace Room.UI
 {
     public class DuelDisplay : MonoBehaviour
     {
-        private const int pageSize = 3;
-        private const int width = 408;
-        private static readonly Color32 background = new(23, 29, 36, 237);
-        private static readonly Color32 surface = new(41, 51, 62, 255);
-        private static readonly Color32 accent = new(255, 211, 138, 255);
-        private static readonly Color32 muted = new(188, 204, 220, 255);
+        [Header("Duel")]
+        [SerializeField]
+        private RectTransform panel, preview, history, notice;
+        [SerializeField]
+        private TextMeshProUGUI turn, posture, title, feedback, pageLabel, toggle;
+        [SerializeField]
+        private TextMeshProUGUI[] plans, entries;
+        [SerializeField]
+        private UGUI.Button fold, logTab, discardTab, older, newer;
+
+        [Header("Postures")]
+        [SerializeField]
+        private RectTransform postureRow;
+        [SerializeField]
+        private UGUI.Button vomTag, pflug, ochs, alber;
+
         private static readonly Dictionary<PostureType, string> postureNames = new();
         private DuelSnapshot state;
         private PlayerController player;
@@ -25,116 +34,65 @@ namespace Room.UI
 
         private readonly List<string> logs = new();
         private readonly List<string> discards = new();
-        private readonly TextMeshProUGUI[] plans = new TextMeshProUGUI[3];
-        private readonly TextMeshProUGUI[] entries = new TextMeshProUGUI[pageSize];
-        private TMP_FontAsset font;
-        private readonly Dictionary<PostureType, RectTransform> postures = new();
-        private RectTransform postureRow;
-        private RectTransform panel, preview, history, controls, notice;
-        private TextMeshProUGUI turn, posture, title, feedback, pageLabel, toggle, logTab, discardTab;
+        private readonly Dictionary<PostureType, UGUI.Button> postures = new();
+        private TextMeshProUGUI logLabel, discardLabel;
+        private Color accent, muted;
+        private Vector2 historyPosition;
+        private Vector3 panelScale;
         private bool collapsed;
         private bool showingDiscards;
         private int page;
         private float hideFeedbackAt;
         private float nextRefresh;
 
-        public static DuelDisplay Create(PlayerController player, OpponentController opponent, Dictionary<string, CardData> cards)
+        public void Initialize(PlayerController player, OpponentController opponent, Dictionary<string, CardData> cards)
         {
-            GameObject display = new("Duel Display", typeof(RectTransform), typeof(Canvas));
-            Canvas canvas = display.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 6;
-            UGUI.CanvasScaler scaler = display.AddComponent<UGUI.CanvasScaler>();
-            scaler.uiScaleMode = UGUI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600, 900);
-            display.AddComponent<UGUI.GraphicRaycaster>();
-            DuelDisplay view = display.AddComponent<DuelDisplay>();
-            view.player = player;
-            view.opponent = opponent;
-            view.cards = cards;
-            view.CreatePostures();
-            return view;
-        }
+            this.player = player;
+            this.opponent = opponent;
+            this.cards = cards;
+            panelScale = panel.localScale;
+            historyPosition = history.anchoredPosition;
 
-        private void Awake()
-        {
-            font = Resources.Load<TMP_FontAsset>("Fonts & Materials/NanumGothic SDF");
-            panel = Rect(transform, "Duel", 12, 12, width, 444);
-            RectTransform header = Panel(panel, "Turn", 0, 0, width, 70, background);
-            Panel(header, "Accent", 0, 0, 4, 70, accent);
-            turn = Label(header, 16, 4, 338, 32, 21, accent);
-            posture = Label(header, 16, 35, 378, 28, 18, Color.white);
-            toggle = Button(header, "Fold", 358, 4, 46, "▲", () =>
+            logLabel = logTab.GetComponentInChildren<TextMeshProUGUI>(true);
+            discardLabel = discardTab.GetComponentInChildren<TextMeshProUGUI>(true);
+            accent = logLabel.color;
+            muted = discardLabel.color;
+            fold.onClick.AddListener(() =>
             {
                 collapsed = !collapsed;
                 nextRefresh = 0;
             });
+            logTab.onClick.AddListener(() => ShowPage(false, 0));
+            discardTab.onClick.AddListener(() => ShowPage(true, 0));
+            older.onClick.AddListener(() => ShowPage(showingDiscards, page + 1));
+            newer.onClick.AddListener(() => ShowPage(showingDiscards, page - 1));
+            BindPosture(vomTag, PostureType.VomTag);
+            BindPosture(pflug, PostureType.Pflug);
+            BindPosture(ochs, PostureType.Ochs);
+            BindPosture(alber, PostureType.Alber);
 
-            preview = Panel(panel, "Strategy", 0, 76, width, 184, background);
-            title = Label(preview, 14, 1, 380, 30, 17, muted);
-            for (int i = 0; i < plans.Length; i++)
-            {
-                RectTransform row = Panel(preview, $"Slot {i + 1}", 6, 32 + i * 50, width - 12, 46, surface);
-                Label(row, 6, 0, 32, 46, 20, accent).text = $"0{i + 1}";
-                plans[i] = Label(row, 44, 0, width - 66, 46, 17, Color.white);
-            }
-
-            history = Panel(panel, "History", 0, 266, width, 178, background);
-            controls = Rect(history, "Controls", 4, 4, width - 8, 36);
-            logTab = Button(controls, "Log", 0, 0, 98, "전투 기록", () => ShowPage(false, 0));
-            discardTab = Button(controls, "Discards", 102, 0, 148, "상대 공개 사용패", () => ShowPage(true, 0));
-            Button(controls, "Older", 254, 0, 40, "◀", () => ShowPage(showingDiscards, page + 1));
-            pageLabel = Label(controls, 294, 0, 66, 36, 16, muted);
-            pageLabel.alignment = TextAlignmentOptions.Center;
-            Button(controls, "Newer", 360, 0, 40, "▶", () => ShowPage(showingDiscards, page - 1));
-            for (int i = 0; i < entries.Length; i++)
-                entries[i] = Label(history, 14, 42 + i * 44, width - 28, 44, 17, Color.white);
-
-            notice = Panel(transform, "Feedback", 0, 142, 644, 50, background);
-            notice.anchorMin = notice.anchorMax = notice.pivot = new Vector2(0.5f, 1);
-            feedback = Label(notice, 10, 0, 624, 50, 20, accent);
-            feedback.alignment = TextAlignmentOptions.Center;
             notice.gameObject.SetActive(false);
             panel.gameObject.SetActive(false);
+            postureRow.gameObject.SetActive(false);
             ShowPage(false, 0);
         }
 
-        private void CreatePostures()
+        private void BindPosture(UGUI.Button button, PostureType posture)
         {
-            postureRow = Rect(transform, "Postures", 0, 0, 0, 52);
-            postureRow.anchorMin = postureRow.anchorMax = postureRow.pivot = Vector2.one * 0.5f;
-            foreach (PostureType posture in new[] { PostureType.VomTag, PostureType.Pflug, PostureType.Ochs, PostureType.Alber })
-            {
-                string name = PostureName(posture);
-                var label = Button(postureRow, name, 0, 0, 112, name, () => player.PostureCtrl.Choose(posture), 52, 23);
-                postures.Add(posture, (RectTransform)label.transform.parent);
-            }
-            postureRow.gameObject.SetActive(false);
+            postures.Add(posture, button);
+            button.onClick.AddListener(() => player.PostureCtrl.Choose(posture));
         }
 
         private void ShowPostures()
         {
-            int x = 0;
+            bool visible = false;
             foreach (var pair in postures)
             {
                 bool selectable = player.PostureCtrl.CanChoose(pair.Key);
                 pair.Value.gameObject.SetActive(selectable);
-                if (!selectable) continue;
-                pair.Value.anchoredPosition = new Vector2(x, 0);
-                x += 120;
+                visible |= selectable;
             }
-            postureRow.gameObject.SetActive(x > 0);
-            if (x > 0) postureRow.sizeDelta = new Vector2(x - 8, 52);
-        }
-
-        public RectTransform DeploymentButton(string text, UnityAction action, Color color)
-        {
-            var label = Button(transform, text, 0, 0, 112, text, action, 52, 23);
-            RectTransform rect = (RectTransform)label.transform.parent;
-            rect.pivot = Vector2.one * 0.5f;
-            rect.GetComponent<UGUI.Image>().color = color;
-            label.color = Color.white;
-            return rect;
+            postureRow.gameObject.SetActive(visible);
         }
 
         public void Show(DuelSnapshot snapshot)
@@ -163,12 +121,12 @@ namespace Room.UI
             string phase = state.phase;
             panel.gameObject.SetActive(true);
             float aspect = (float)Screen.width / Mathf.Max(Screen.height, 1);
-            panel.localScale = Vector3.one * Mathf.Clamp(Mathf.Min(aspect / 1.7f, 1.8f / aspect), 0.72f, 1f);
+            panel.localScale = panelScale * Mathf.Clamp(Mathf.Min(aspect / 1.7f, 1.8f / aspect), 0.72f, 1f);
             bool showPlans = !collapsed && (phase == "StrategyPlan" || phase == "Duel");
             toggle.text = collapsed ? "▼" : "▲";
             preview.gameObject.SetActive(showPlans);
             history.gameObject.SetActive(!collapsed);
-            history.anchoredPosition = new Vector2(0, showPlans ? -266 : -76);
+            history.anchoredPosition = showPlans ? historyPosition : new Vector2(historyPosition.x, preview.anchoredPosition.y);
             turn.text = $"{state.turn}턴   {GetTurn()}";
             posture.text = $"나   {PostureName(player.PostureCtrl.CurrentPosture)}     │     상대   {PostureName(opponent.PostureCtrl.CurrentPosture)}";
             if (showPlans) UpdatePlans(phase);
@@ -300,11 +258,12 @@ namespace Room.UI
         {
             showingDiscards = showDiscards;
             List<string> items = showDiscards ? discards : logs;
+            int pageSize = entries.Length;
             int count = Mathf.Max(1, Mathf.CeilToInt((float)items.Count / pageSize));
             page = Mathf.Clamp(index, 0, count - 1);
             pageLabel.text = $"{count - page}/{count}";
-            logTab.color = showDiscards ? muted : accent;
-            discardTab.color = showDiscards ? accent : muted;
+            logLabel.color = showDiscards ? muted : accent;
+            discardLabel.color = showDiscards ? accent : muted;
 
             int end = items.Count - page * pageSize;
             int start = Mathf.Max(0, end - pageSize);
@@ -326,54 +285,6 @@ namespace Room.UI
             if (posture.HasFlag(PostureType.Alber)) names.Add("알버");
             postureNames[posture] = string.Join("/", names);
             return postureNames[posture];
-        }
-
-        private RectTransform Rect(Transform parent, string name, int x, int y, int w, int h)
-        {
-            GameObject obj = new(name, typeof(RectTransform));
-            RectTransform rect = (RectTransform)obj.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-            rect.anchoredPosition = new Vector2(x, -y);
-            rect.sizeDelta = new Vector2(w, h);
-            return rect;
-        }
-
-        private RectTransform Panel(Transform parent, string name, int x, int y, int w, int h, Color color)
-        {
-            RectTransform rect = Rect(parent, name, x, y, w, h);
-            UGUI.Image image = rect.gameObject.AddComponent<UGUI.Image>();
-            image.color = color;
-            image.raycastTarget = true;
-            return rect;
-        }
-
-        private TextMeshProUGUI Label(Transform parent, int x, int y, int w, int h, int size, Color color)
-        {
-            TextMeshProUGUI label = Rect(parent, "Text", x, y, w, h).gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = font;
-            label.color = color;
-            label.raycastTarget = false;
-            label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 12;
-            label.fontSizeMax = size;
-            label.enableWordWrapping = true;
-            return label;
-        }
-
-        private TextMeshProUGUI Button(Transform parent, string name, int x, int y, int w, string text, UnityAction action,
-            int height = 36, int size = 17)
-        {
-            RectTransform rect = Panel(parent, name, x, y, w, height, surface);
-            UGUI.Button button = rect.gameObject.AddComponent<UGUI.Button>();
-            button.targetGraphic = rect.GetComponent<UGUI.Image>();
-            button.targetGraphic.raycastTarget = true;
-            button.onClick.AddListener(action);
-            TextMeshProUGUI label = Label(rect, 0, 0, w, height, size, accent);
-            label.text = text;
-            label.alignment = TextAlignmentOptions.Center;
-            return label;
         }
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Room
 {
@@ -6,19 +7,19 @@ namespace Room
     {
         [SerializeField]
         private GameObject opening, turning, disabling;
-        private RectTransform openButton, turnButton;
+        [SerializeField]
+        private Button openButton, turnButton;
+        private Vector3 openScale, turnScale;
         private Camera boardCamera;
         public event System.Action<string> Selected;
 
-        private void Awake() => Hide();
-
-        public void Bind(UI.DuelDisplay display)
+        private void Awake()
         {
             boardCamera = Camera.main;
-            opening.GetComponent<SpriteRenderer>().enabled = false;
-            turning.GetComponent<SpriteRenderer>().enabled = false;
-            openButton = display.DeploymentButton("공개", () => Choose(true), new Color32(22, 93, 91, 255));
-            turnButton = display.DeploymentButton("꺾기", () => Choose(false), new Color32(119, 69, 37, 255));
+            openScale = openButton.transform.localScale;
+            turnScale = turnButton.transform.localScale;
+            openButton.onClick.AddListener(() => Choose(true));
+            turnButton.onClick.AddListener(() => Choose(false));
             Hide();
         }
 
@@ -41,9 +42,16 @@ namespace Room
         {
             // 넓은 화면에서는 손패와 겹치지 않도록 보드의 높이에 맞춘다.
             float scale = Mathf.Min(1f, 1600f * Screen.height / (900f * Mathf.Max(1, Screen.width)));
-            openButton.localScale = turnButton.localScale = Vector3.one * scale;
-            openButton.position = (Vector2)boardCamera.WorldToScreenPoint(opening.transform.position);
-            turnButton.position = (Vector2)boardCamera.WorldToScreenPoint(turning.transform.position);
+            PositionButton(openButton, opening, openScale * scale);
+            PositionButton(turnButton, turning, turnScale * scale);
+        }
+
+        private void PositionButton(Button button, GameObject marker, Vector3 scale)
+        {
+            // 앵커만 보드의 해당 위치로 옮기고 에디터에서 지정한 버튼의 오프셋은 유지한다.
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = boardCamera.WorldToViewportPoint(marker.transform.position);
+            rect.localScale = scale;
         }
 
         public void Choose(bool open)
@@ -57,8 +65,8 @@ namespace Room
             opening.SetActive(false);
             disabling.SetActive(false);
             turning.SetActive(false);
-            if (openButton != null) openButton.gameObject.SetActive(false);
-            if (turnButton != null) turnButton.gameObject.SetActive(false);
+            openButton.gameObject.SetActive(false);
+            turnButton.gameObject.SetActive(false);
         }
     }
 }

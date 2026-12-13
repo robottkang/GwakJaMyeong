@@ -15,6 +15,8 @@ namespace Room
         [SerializeField]
         private Timer uiTimer;
         [SerializeField]
+        private DuelDisplay display;
+        [SerializeField]
         private PlayerController player;
         [SerializeField]
         private OpponentController opponent;
@@ -31,18 +33,17 @@ namespace Room
         [field:SerializeField]
         public UnityEvent OnLose { get; private set; } = new();
 
-        private DuelDisplay display;
         public DuelSnapshot State { get; private set; }
         private bool finished;
 
         public void Initialize(CardData[] assets, Action<DuelCommand> submit)
         {
             Dictionary<string, CardData> cards = assets.ToDictionary(card => card.ThisCardCode.ToString());
-            display = DuelDisplay.Create(player, opponent, cards);
+            display.Initialize(player, opponent, cards);
             hand.Initialize(player, cards);
             player.Initialize(cardPool, cards);
             opponent.Initialize(cardPool, cards);
-            player.Bind(display);
+            player.Bind();
             player.Selected += submit;
             confirm.Initialize(player);
             lead.Show(false, false);
@@ -89,11 +90,6 @@ namespace Room
         public void Feedback(string text)
         {
             if (!finished) display.Feedback(text);
-        }
-
-        private void OnDestroy()
-        {
-            if (display != null) Destroy(display.gameObject);
         }
     }
 }

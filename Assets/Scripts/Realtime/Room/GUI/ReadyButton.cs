@@ -16,8 +16,6 @@ namespace Room.UI
         {
             gameObject.SetActive(true);
             readyButtonText.text = label;
-            readyButtonText.color = Color.white;
-            readyButton.image.color = new Color32(30, 101, 95, 255);
             readyButton.interactable = enabled;
         }
 

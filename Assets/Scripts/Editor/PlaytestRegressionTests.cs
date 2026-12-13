@@ -5,6 +5,7 @@ using Card;
 using NUnit.Framework;
 using Room;
 using Room.UI;
+using Strategium;
 using Swordcraft;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -25,12 +26,14 @@ public class PlaytestRegressionTests
         var load = SceneManager.LoadSceneAsync("Strategium");
         while (!load.isDone) yield return null;
         yield return null;
-        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().TryLoad(DeckRules.StarterDeck));
+        GameObject.Find("Training Button").GetComponent<Button>().onClick.Invoke();
         yield return null;
-        GameObject.Find("어려움").GetComponent<Button>().onClick.Invoke();
+        GameObject.Find("Hard Button").GetComponent<Button>().onClick.Invoke();
         yield return null;
         yield return null;
         Assert.AreEqual("Room", SceneManager.GetActiveScene().name);
+        Assert.AreEqual(2, Object.FindObjectOfType<GameConnection>().Difficulty);
         Object.FindObjectOfType<ReadyButton>().Ready();
         var duel = Object.FindObjectOfType<DuelManager>();
         float timeout = Time.realtimeSinceStartup + 10f;
@@ -56,24 +59,50 @@ public class PlaytestRegressionTests
         var button = GameObject.Find("Deck Management Button").GetComponent<Button>();
         Assert.IsTrue(button.IsInteractable(), "Deck management is disabled at entry.");
         Canvas.ForceUpdateCanvases();
+        Assert.Greater(button.transform.position.x, GameObject.Find("Import Code Button").transform.position.x);
         var rect = (RectTransform)button.transform;
         var hit = UIHits(rect.TransformPoint(rect.rect.center)).FirstOrDefault().gameObject;
         Assert.AreEqual(button, hit?.GetComponentInParent<Button>());
         button.onClick.Invoke();
         yield return null;
-        Assert.IsFalse(GameObject.Find("현재 덱 저장").GetComponent<Button>().IsInteractable());
+        Assert.IsFalse(GameObject.Find("Save Deck Button").GetComponent<Button>().IsInteractable());
     }
 
     [UnityTest]
-    public IEnumerator PresetEnablesBotAndLobby()
+    public IEnumerator TrainingAndLobbyRequireACompleteDeck()
     {
         yield return new EnterPlayMode();
         yield return SceneManager.LoadSceneAsync("Strategium");
         yield return null;
-        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
+        var training = GameObject.Find("Training Button").GetComponent<Button>();
+        var enter = GameObject.Find("Enter Button").GetComponent<Button>();
+        string[] levels = { "Easy Button", "Normal Button", "Hard Button" };
+        var inventory = Object.FindObjectOfType<Inventory>();
+        Assert.IsFalse(training.IsInteractable());
+        Assert.IsFalse(enter.IsInteractable());
+        training.onClick.Invoke();
+        Assert.IsNull(GameObject.Find("Training Panel"));
+
+        Assert.IsTrue(inventory.TryLoad(DeckRules.StarterDeck));
+        Assert.IsTrue(training.IsInteractable());
+        Assert.IsTrue(enter.IsInteractable());
+        training.onClick.Invoke();
         yield return null;
-        foreach (string name in new[] { "보통", "Enter Button" })
-            Assert.IsTrue(GameObject.Find(name).GetComponent<Button>().IsInteractable());
+        foreach (string level in levels)
+        {
+            var button = GameObject.Find(level).GetComponent<Button>();
+            Assert.IsTrue(button.IsInteractable(), level);
+            var rect = (RectTransform)button.transform;
+            var hit = UIHits(rect.TransformPoint(rect.rect.center)).FirstOrDefault().gameObject;
+            Assert.AreEqual(button, hit?.GetComponentInParent<Button>(), level);
+        }
+        Assert.IsNull(GameObject.Find("Training Hint"));
+        GameObject.Find("Close Training Button").GetComponent<Button>().onClick.Invoke();
+        Assert.IsNull(GameObject.Find("Training Panel"));
+        inventory.Content[0].GetComponent<DeckBuildingCard>().ReturnToTable();
+        Assert.AreEqual(10, inventory.Content.Length);
+        Assert.IsFalse(training.IsInteractable());
+        Assert.IsFalse(enter.IsInteractable());
     }
 
     [UnityTest]

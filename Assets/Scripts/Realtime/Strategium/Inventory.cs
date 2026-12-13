@@ -9,6 +9,9 @@ namespace Strategium
 {
     public class Inventory : MonoBehaviour, IDropHandler
     {
+        [SerializeField] private Transform dragLayer;
+
+        public Transform DragLayer => dragLayer;
         private readonly List<GameObject> content = new();
         public GameObject[] Content => content.ToArray();
         public List<CardData> Cards => content.Select(obj => obj.GetComponent<DeckBuildingCard>().CardData).ToList();
@@ -19,7 +22,11 @@ namespace Strategium
 
         private void Start()
         {
-            availableCards = GetComponentInParent<Canvas>().GetComponentsInChildren<DeckBuildingCard>(true);
+            Canvas canvas = GetComponentInParent<Canvas>();
+            foreach (var slot in canvas.GetComponentsInChildren<CardGenerator>(true))
+                slot.GenerateCopies();
+
+            availableCards = canvas.GetComponentsInChildren<DeckBuildingCard>(true);
             foreach (var card in availableCards) card.Initialize(this);
 
             ServerConnector connector = FindObjectOfType<ServerConnector>();
