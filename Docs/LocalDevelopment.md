@@ -74,6 +74,8 @@ Play Mode를 끄고 씬을 연 뒤 **Game** 뷰에서 해상도와 화면비를 
 | 훈련장·덱 관리·확인 창 | `Deck Management Canvas`에서 `Training Panel`(훈련장), `Background`(덱 관리), `Confirmation`(확인 창)을 각각 켜서 편집한다. |
 | 로비 | [Lobby](../Assets/Scenes/Lobby.unity)의 `Canvas/Lobby Layout`에서 방 생성과 목록을 편집한다. 방 한 줄의 모양은 [Room Item](../Assets/Prefabs/Lobby/Room%20Item.prefab)에서 바꾼다. |
 | 전투 | [Room](../Assets/Scenes/Room.unity)의 `Duel Display` 아래에서 `Duel`(전투 정보·기록), `Postures`(자세), `Feedback`(안내), 공개·꺾기 버튼을 편집한다. 공개·꺾기 버튼은 실행 중 선택한 카드를 따라가며 Rect Transform의 위치 값은 카드 기준 오프셋으로 적용된다. |
+| 카드 이미지 | [CardData](../Assets/ScriptableObjects/CardData)에서 카드별 `Card Sprite`를 지정한다. 새 시트를 추가할 때 [Card Atlas](../Assets/Arts/Sprites/Card/Card%20Atlas.spriteatlas)의 `Objects for Packing`에 시트도 등록한다. 기존 시트를 교체하면 사용하던 참조를 모두 바꾼 뒤 이전 시트만 패킹 목록에서 뺀다. |
+| 전투 매트 | `Room` 씬의 `Game Table/Bearhide Playmat`에서 매트를, 양쪽 필드의 `Posture Mark`에서 자세 표시를 편집한다. [Plan Card Field](../Assets/Prefabs/Card/2D%20Card%20In%20Build%20Table/Card%20Field/Plan%20Card%20Field.prefab)의 `Background`와 `Chalk Mark`는 각각 분필 테두리와 구역 표시다. 칸마다 다른 그림은 씬에서 해당 인스턴스에 지정한다. |
 | 3D 카드 더미 | `Room` 씬의 `Deck Zone`과 `Dust Zone`에서 `Card Stack Controller`의 카드를 아래부터 위 순서로 연결한다. 시작 시 덱은 11장이 보이고 버림패 더미는 비어 있다. 공통 앞뒷면은 [Dummy Plan Card](../Assets/Prefabs/Card/3D%20Card/Dummy%20Plan%20Card.prefab)에서 바꾼다. |
 | 공통 팝업 | [Exit Confirmation](../Assets/Prefabs/Exit%20Confirmation.prefab)에서 종료·나가기 창을, [Information Canvas](../Assets/Prefabs/Information%20Canvas.prefab)에서 카드·자세 상세 보기를 편집한다. |
 
