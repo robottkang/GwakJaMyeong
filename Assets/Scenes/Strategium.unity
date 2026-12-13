@@ -8272,6 +8272,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ade25f3dbfba42940a4b5224e88a3292, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  dragLayer: {fileID: 606128336}
 --- !u!114 &1141964359
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -28,6 +28,7 @@ namespace Card
         }
         protected Vector3 PrevPosition => prevPosition;
         protected Transform OriginParent => originParent;
+        protected virtual Transform DragParent => GetComponentInParent<Canvas>().transform;
 
         protected virtual void Awake()
         {
@@ -43,7 +44,7 @@ namespace Card
         public virtual void OnBeginDrag(PointerEventData eventData)
         {
             image.raycastTarget = false;
-            transform.SetParent(GetComponentInParent<Canvas>().transform);
+            transform.SetParent(DragParent);
 
             prevPosition = transform.position;
             offset = transform.position - (Vector3)eventData.pressPosition;

@@ -9,6 +9,9 @@ namespace Strategium
 {
     public class Inventory : MonoBehaviour, IDropHandler
     {
+        [SerializeField] private Transform dragLayer;
+
+        public Transform DragLayer => dragLayer;
         private readonly List<GameObject> content = new();
         public GameObject[] Content => content.ToArray();
         public List<CardData> Cards => content.Select(obj => obj.GetComponent<DeckBuildingCard>().CardData).ToList();

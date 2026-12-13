@@ -57,6 +57,57 @@ public class DeckBuildingTests
     }
 
     [UnityTest]
+    public IEnumerator DraggedCardStaysAboveDeckButtonsAndReleasesOnDrop()
+    {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Strategium");
+        yield return null;
+
+        var inventory = Object.FindObjectOfType<Inventory>();
+        var card = Object.FindObjectOfType<DeckBuildingCard>();
+        var image = card.GetComponent<UnityEngine.UI.Image>();
+        var slot = card.transform.parent;
+        var button = GameObject.Find("Deck Management Button").GetComponent<Button>();
+        var rect = button.image.rectTransform;
+
+        // 목록에서 덱으로, 다시 덱에서 목록으로 드래그하는 두 경로를 확인한다.
+        for (int i = 0; i < 2; i++)
+        {
+            var drag = new PointerEventData(EventSystem.current)
+            {
+                pointerDrag = card.gameObject,
+                pressPosition = card.transform.position,
+                position = (Vector2)card.transform.position + Vector2.down * (i == 0 ? 10 : -10)
+            };
+            card.OnBeginDrag(drag);
+            drag.position = rect.TransformPoint(rect.rect.center);
+            card.OnDrag(drag);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsTrue(RectTransformUtility.RectangleContainsScreenPoint(image.rectTransform, drag.position));
+            Assert.IsFalse(image.raycastTarget);
+            Assert.IsFalse(image.canvasRenderer.cull);
+            Assert.AreSame(button.image.canvas, image.canvas);
+            foreach (var graphic in button.GetComponentsInChildren<UnityEngine.UI.Graphic>())
+                Assert.Greater(image.depth, graphic.depth);
+
+            if (i == 0)
+            {
+                var deck = (RectTransform)inventory.transform;
+                drag.position = deck.TransformPoint(deck.rect.center);
+                card.OnDrag(drag);
+                inventory.OnDrop(drag);
+            }
+            card.OnEndDrag(drag);
+            yield return null;
+            Assert.IsTrue(image.raycastTarget);
+            Assert.AreEqual(i == 0 ? inventory.transform : slot, card.transform.parent);
+        }
+        Assert.IsEmpty(inventory.Content);
+    }
+
+    [UnityTest]
     public IEnumerator TypeFiltersAndClearKeepTheSamePhysicalCards()
     {
         yield return new EnterPlayMode();

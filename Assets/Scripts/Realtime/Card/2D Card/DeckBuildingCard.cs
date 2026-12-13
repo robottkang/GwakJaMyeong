@@ -11,6 +11,8 @@ namespace Card
         private Inventory inventory;
         private Vector2 anchorMin, anchorMax, position, size;
 
+        protected override Transform DragParent => inventory.DragLayer;
+
         protected override void Awake()
         {
             base.Awake();
