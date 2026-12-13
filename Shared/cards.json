@@ -1,0 +1,154 @@
+{
+  "cards": [
+    {
+      "code": "Duhbacel",
+      "name": "두히백셀",
+      "attack": 4,
+      "guardPoint": 0,
+      "damage": 1,
+      "requiredPosture": 6,
+      "finishingPosture": 6,
+      "cardText": "이 카드는 무효화되었을 때 무효화되는 대신 피해가 2 증가한다."
+    },
+    {
+      "code": "Dupliaren",
+      "name": "듀플리에렌",
+      "attack": 0,
+      "guardPoint": 0,
+      "damage": 0,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": "상대는 구상카드를 꺾을 수 없다. 자신의 이전 구상카드를 복사하고 공개한다. /-"
+    },
+    {
+      "code": "Rangote",
+      "name": "랑오트",
+      "attack": 4,
+      "guardPoint": 0,
+      "damage": 2,
+      "requiredPosture": 6,
+      "finishingPosture": 6,
+      "cardText": ""
+    },
+    {
+      "code": "Velpuren",
+      "name": "벨퓌렌",
+      "attack": 1,
+      "guardPoint": 0,
+      "damage": 1,
+      "requiredPosture": 1,
+      "finishingPosture": 8,
+      "cardText": "\r상대는 구상카드를 꺾을 수 없다. 이 카드는 무효화되었을 때, 무효화되는 대신 대미지 계산 이후 자세변환을 수행한다."
+    },
+    {
+      "code": "Boudun",
+      "name": "뷘든",
+      "attack": 0,
+      "guardPoint": 0,
+      "damage": 0,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": "이 카드가 꺾인 카드 또는 행동카드와 합하고 있을 경우 그 카드를 무효화한다. /<br>자세변환을 수행하고 상대방도 자세로 변환로 이행시킨다."
+    },
+    {
+      "code": "Shaitelhau",
+      "name": "샤이텔하우",
+      "attack": 1,
+      "guardPoint": 0,
+      "damage": 3,
+      "requiredPosture": 1,
+      "finishingPosture": 10,
+      "cardText": "이 카드와 합하는 <sprite=3>카드를 무효화 시킨다."
+    },
+    {
+      "code": "Shilhau",
+      "name": "쉴하우",
+      "attack": 4,
+      "guardPoint": 5,
+      "damage": 2,
+      "requiredPosture": 1,
+      "finishingPosture": 6,
+      "cardText": ""
+    },
+    {
+      "code": "Shulschel",
+      "name": "슐뤼셀",
+      "attack": 0,
+      "guardPoint": 0,
+      "damage": 0,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": "플루크로 변환한다. 이번 합 동안 피해를 받을 시 상대에게 1의 피해를 준다. 다음 구상 카드의 <sprite=2>)피해가 2 증가한다. / -"
+    },
+    {
+      "code": "Aufschtraechen",
+      "name": "아우프슈트라에첸",
+      "attack": 2,
+      "guardPoint": 3,
+      "damage": 3,
+      "requiredPosture": 8,
+      "finishingPosture": 1,
+      "cardText": "이 카드가 상대의 공격카드를 무효화 시키지 못했다면 합 종료 시 자신의 다음 구상카드를 비활성화 시킨다."
+    },
+    {
+      "code": "Jonhau",
+      "name": "존하우",
+      "attack": 1,
+      "guardPoint": 0,
+      "damage": 4,
+      "requiredPosture": 1,
+      "finishingPosture": 8,
+      "cardText": "이 카드의 피해는 감소되지 않는다"
+    },
+    {
+      "code": "Johnhoot",
+      "name": "존훗",
+      "attack": 0,
+      "guardPoint": 0,
+      "damage": 0,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": "<sprite=0><sprite=3> 피해를 2 감소 시킨다. /<br>자세를 폼탁으로 변환한다. 자신의 다음 구상카드는 무효화되지 않으며 피해가 1 증가한다."
+    },
+    {
+      "code": "Zverkhau",
+      "name": "즈버크하우",
+      "attack": 8,
+      "guardPoint": 1,
+      "damage": 1,
+      "requiredPosture": 4,
+      "finishingPosture": 4,
+      "cardText": "만약 상대의 공격카드가 폼탁으로 시작했다면 상대의 공격카드를 무효화 시킨다."
+    },
+    {
+      "code": "Krumphau",
+      "name": "크럼프하우",
+      "attack": 0,
+      "guardPoint": 0,
+      "damage": 0,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": "피해가 2 이하인 공격카드를 무효화 시킨다. /<br>상대의 공격카드를 무효화 시켰을 경우 상대의 다음 구상카드를 비활성화 시킨다."
+    },
+    {
+      "code": "Haeng",
+      "name": "행엔",
+      "attack": 0,
+      "guardPoint": 1,
+      "damage": 0,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": "- /<br>상대의 공격카드를 무효화 시켰다면 상대의 자세를 알버로 변환시키고 다음 구상카드를 상대보다 먼저 공개한다."
+    },
+    {
+      "code": "OchsAttack",
+      "name": "옥스_attack",
+      "attack": 0,
+      "guardPoint": 0,
+      "damage": 2,
+      "requiredPosture": -1,
+      "finishingPosture": 0,
+      "cardText": ""
+    }
+  ]
+}

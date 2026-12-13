@@ -89,3 +89,17 @@ crashlytics-build.properties
 *.db-*
 *.log
 node_modules/
+
+# .NET projects
+/Shared/bin/
+/Shared/obj/
+!/Shared/Shared.csproj
+/Server/**/obj/
+/Server/**/bin/
+!/Server/**/*.csproj
+*.token
+*.local.*
+*.cer
+*.crt
+*.bak
+*.log.*
