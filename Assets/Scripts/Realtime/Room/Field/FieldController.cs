@@ -45,13 +45,13 @@ namespace Room
 
         public virtual void ApplyDamage(int damage)
         {
-            if (DuelManager.Instance.HasGameEnded) return;
+            if (DuelManager.Instance.HasGameEnded || DuelManager.Instance.HasLethalDamage) return;
 
             hp -= damage;
 
             if (hp <= 0)
             {
-                DuelManager.Instance.EndGame(this);
+                DuelManager.Instance.OnLethalDamage(this);
             }
         }
     }

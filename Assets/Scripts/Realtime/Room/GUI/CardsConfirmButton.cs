@@ -1,9 +1,4 @@
 using DG.Tweening;
-using ExitGames.Client.Photon;
-using Photon.Pun;
-using Photon.Realtime;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,6 +16,7 @@ namespace Room.UI
             image = GetComponent<Image>();
             (canvasGroup = GetComponent<CanvasGroup>()).alpha = 0f;
 
+            PhaseEventBus.Subscribe(Phase.GameOver, () => gameObject.SetActive(false));
             PhaseEventBus.Subscribe(Phase.StrategyPlan, () =>
             {
                 gameObject.SetActive(true);
@@ -37,10 +33,9 @@ namespace Room.UI
         {
             if (PlayerController.Instance.IsReadyPlanCard) return;
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < PlayerController.Instance.StrategyPlans.Length; i++)
             {
-                Card.PlanCard planCard;
-                if ((planCard = PlayerController.Instance.GetCard(i)) == null)
+                if (PlayerController.Instance.GetCard(i) == null)
                 {
                     transform.position = originPosition;
                     transform.DOShakePosition(0.4f, 3f, 10, 90f, false, true);
@@ -50,7 +45,7 @@ namespace Room.UI
                 }
             }
 
-            PlayerController.Instance.SendPlanCards();
+            if (!PlayerController.Instance.SendPlanCards()) return;
 
             canvasGroup.DOFade(0f, 0.5f)
                 .OnComplete(() => gameObject.SetActive(false));

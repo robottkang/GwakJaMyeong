@@ -71,6 +71,12 @@ namespace Card
         public PostureType FinishingPosture => finishingPosture;
         public string CardText => cardText;
 
+        public bool CanOpen(PostureType posture)
+        {
+            if (CardType is ActionCard) return true;
+            return posture != PostureType.None && requiredPosture.HasFlag(posture);
+        }
+
         public void Open(FieldController target) => cardTypes[cardCode].Open(target, target.OpponentField);
         public void Turn(FieldController target) => cardTypes[cardCode].Turn(target);
         public void Disable(FieldController target) => cardTypes[cardCode].Disable(target);
@@ -143,9 +149,11 @@ namespace Card
         public bool CheckGuardPoint(PlanCard guardCard, PlanCard opponentCard);
     }
 
-    public interface ICardAction
+    public interface ICardAction : ICardEffect
     {
         public void Open(FieldController owner, FieldController opponent);
+        public void Match(PlanCard ownerCard, PlanCard opponentCard);
+        public bool ResistInvalidation(PlanCard card);
         public void Turn(FieldController owner);
         public void Disable(FieldController owner);
         public void ClashStart(FieldController owner, FieldController opponent);

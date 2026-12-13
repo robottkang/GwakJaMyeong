@@ -3,8 +3,6 @@ using ExitGames.Client.Photon;
 using Photon.Pun;
 using Photon.Realtime;
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
@@ -19,46 +17,26 @@ namespace Room.UI
         private Button readyButton;
         [SerializeField]
         private TextMeshProUGUI readyButtonText;
-        private CancellationTokenSource cts = new();
+        private readonly CancellationTokenSource cts = new();
+        private int waitingFor;
 
         private void Awake()
         {
+            PhaseEventBus.Subscribe(Phase.GameOver, () => readyButton.gameObject.SetActive(false));
             PhaseEventBus.Subscribe(Phase.Opening, () => DisappearButton(cts.Token).Forget());
         }
 
         private void Start()
         {
-            try
+            if (PhotonNetwork.InRoom)
             {
-                switch (GameManager.Instance.PlayMode)
-                {
-                    case PlayMode.Solo:
-                        readyButtonText.text = "Play";
-                        readyButton.interactable = true;
-                        break;
-                    case PlayMode.Multi:
-                        if (PhotonNetwork.CurrentRoom.PlayerCount == PhotonNetwork.CurrentRoom.MaxPlayers)
-                        {
-                            readyButtonText.text = "Ready";
-                            readyButton.interactable = true;
-                        }
-                        else
-                        {
-                            readyButtonText.text = "Wait Player";
-                            readyButton.interactable = false;
-                        }
-                        break;
-                    default:
-                        break;
-
-                }
+                SetReadyButton(PhotonNetwork.CurrentRoom.PlayerCount == 2);
             }
-            catch (Exception) when (GameManager.Instance.EnabledDebug)
+            else
             {
-                readyButton.interactable = true;
-                readyButtonText.text = "Ready(Debug)";
+                readyButtonText.text = "Play";
+                readyButton.interactable = GameManager.Instance.EnabledDebug || GameManager.Instance.PlayMode == PlayMode.Solo;
             }
-            catch { }
         }
 
         private void OnDestroy()
@@ -67,37 +45,49 @@ namespace Room.UI
             cts.Dispose();
         }
 
+        private void SetReadyButton(bool canStart)
+        {
+            waitingFor = 0;
+            readyButton.interactable = canStart;
+            readyButtonText.text = canStart ? "Ready" : "Wait Player";
+        }
+
         public void Ready()
         {
-            try
-            {
-                switch (GameManager.Instance.PlayMode)
-                {
-                    case PlayMode.Solo:
-                        PhaseManager.ChangeNextPhase();
-                        break;
-                    case PlayMode.Multi:
-                        readyButton.interactable = false;
-
-                        var properties = new ExitGames.Client.Photon.Hashtable
-                        {
-                            { "Ready" + PhotonNetwork.LocalPlayer.ActorNumber, true }
-                        };
-                        if (!PhotonNetwork.CurrentRoom.SetCustomProperties(properties))
-                            readyButton.interactable = true;
-                        break;
-                    default:
-                        break;
-                }
-            }
-            catch (Exception) when (GameManager.Instance.EnabledDebug)
+            if (!readyButton.interactable || PhaseManager.CurrentPhase != Phase.PreGame) return;
+            if (!DuelManager.Instance.IsOnline)
             {
                 PhaseManager.ChangeNextPhase();
+                return;
             }
-            catch (Exception e)
+            if (!PhotonNetwork.InRoom || PhotonNetwork.PlayerListOthers.Length != 1) return;
+
+            int opponent = PhotonNetwork.PlayerListOthers[0].ActorNumber;
+            int player = PhotonNetwork.LocalPlayer.ActorNumber;
+            // 대기 중 상대가 나간 뒤 새로 들어온 플레이어에게 이전 준비 상태를 적용하지 않는다.
+            var properties = new Hashtable { { "Ready" + player, opponent } };
+            if (!PhotonNetwork.CurrentRoom.SetCustomProperties(properties)) return;
+
+            waitingFor = opponent;
+            readyButton.interactable = false;
+            readyButtonText.text = "Waiting";
+            WaitForOpponent(player, opponent).Forget();
+        }
+
+        private async UniTask WaitForOpponent(int player, int opponent)
+        {
+            string playerKey = "Ready" + player;
+            string opponentKey = "Ready" + opponent;
+            await DuelManager.Instance.WaitFor(() =>
             {
-                Debug.LogException(e);
-            }
+                if (waitingFor != opponent || !PhotonNetwork.InRoom) return true;
+
+                Hashtable properties = PhotonNetwork.CurrentRoom.CustomProperties;
+                return Equals(properties[playerKey], opponent) && Equals(properties[opponentKey], player);
+            });
+
+            if (waitingFor == opponent && PhotonNetwork.InRoom && PhaseManager.CurrentPhase == Phase.PreGame)
+                PhaseManager.ChangeNextPhase();
         }
 
         private async UniTask DisappearButton(CancellationToken token)
@@ -111,29 +101,14 @@ namespace Room.UI
 
         public override void OnPlayerEnteredRoom(Player newPlayer)
         {
-            readyButton.interactable = true;
-            readyButton.GetComponent<CanvasGroup>().alpha = 1;
-            readyButtonText.text = "Ready";
+            if (PhaseManager.CurrentPhase == Phase.PreGame)
+                SetReadyButton(true);
         }
 
         public override void OnPlayerLeftRoom(Player otherPlayer)
         {
             if (PhaseManager.CurrentPhase == Phase.PreGame)
-            {
-                readyButton.interactable = false;
-                readyButtonText.text = "Wait Player";
-            }
-        }
-
-        public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable propertiesThatChanged)
-        {
-            if (PhaseManager.CurrentPhase != Phase.PreGame || PhotonNetwork.CurrentRoom.PlayerCount != 2) return;
-            foreach (Player player in PhotonNetwork.PlayerList)
-            {
-                if (!PhotonNetwork.CurrentRoom.CustomProperties.ContainsKey("Ready" + player.ActorNumber)) return;
-            }
-
-            PhaseManager.ChangeNextPhase();
+                SetReadyButton(false);
         }
     }
 }

@@ -1,22 +1,12 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using Photon.Pun;
 using Photon.Realtime;
-using ExitGames.Client.Photon;
-using Cysharp.Threading.Tasks;
-using DG.Tweening;
-using System.Threading;
 
 namespace Room
 {
     public class RoomManager : MonoBehaviourPunCallbacks
     {
-        private static bool isReadyToPlay = false;
-        public static bool IsReadyToPlay { get => isReadyToPlay; set => isReadyToPlay = value; }
-
         private void Start()
         {
 #if UNITY_EDITOR
@@ -48,12 +38,11 @@ namespace Room
 
         public void LeaveRoom()
         {
-            PhaseEventBus.Clear();
+            if (PhaseManager.CurrentPhase != Phase.PreGame)
+                DuelManager.Instance.AbortGame("Left the room.");
 
-            if (PhotonNetwork.InRoom)
-                PhotonNetwork.LeaveRoom();
-            else
-                OnDisconnected(DisconnectCause.ExceptionOnConnect);
+            if (!PhotonNetwork.InRoom || !PhotonNetwork.LeaveRoom())
+                SceneManager.LoadScene(0);
         }
 
         public override void OnLeftRoom()
@@ -64,15 +53,15 @@ namespace Room
         public override void OnPlayerLeftRoom(Player otherPlayer)
         {
             if (PhaseManager.CurrentPhase != Phase.PreGame)
-            {
-                LeaveRoom();
-            }
+                DuelManager.Instance.AbortGame("Opponent left the room.", false);
         }
 
         public override void OnDisconnected(DisconnectCause cause)
         {
-            PhaseEventBus.Clear();
-            SceneManager.LoadScene(0);
+            if (PhaseManager.CurrentPhase != Phase.PreGame)
+                DuelManager.Instance.AbortGame("Disconnected.", false);
+            else
+                SceneManager.LoadScene(0);
         }
     }
 }

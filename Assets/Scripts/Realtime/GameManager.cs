@@ -1,4 +1,6 @@
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 using UnityEngine;
 
 public class GameManager : SingletonMonoBehaviour<GameManager>
@@ -41,15 +43,12 @@ public static class UserTypeExtension
 
 public enum DuelEventCode
 {
-    Ready,
-    SetActionToken,
-    RequestCardData,
-    SendCardData,
-    SendPosture,
-    SetCardDeployment,
-    CompleteCardAction,
-    TakeDamage,
-    ResolvedSlot,
+    SetActionToken = 1,
+    ConfirmPlan = 3,
+    SendPosture = 4,
+    SetCardDeployment = 5,
+    ResolvedSlot = 8,
+    Abort = 9,
 }
 
 public enum PlayMode

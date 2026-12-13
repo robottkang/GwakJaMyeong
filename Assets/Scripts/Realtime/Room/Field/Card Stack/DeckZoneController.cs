@@ -62,14 +62,6 @@ namespace Room
                 resultCardsList[i] = resultCardsList[r];
                 resultCardsList[r] = tmp;
             }
-#if UNITY_EDITOR
-            string debugCardOrder = "shuffled card: ";
-            foreach (var card in resultCardsList)
-            {
-                debugCardOrder += '\n' + card.ThisCardCode.ToString();
-            }
-            Debug.Log(debugCardOrder);
-#endif
             return resultCardsList;
         }
 

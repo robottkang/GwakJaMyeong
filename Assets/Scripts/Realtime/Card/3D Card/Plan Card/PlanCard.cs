@@ -1,9 +1,9 @@
+using Card.Posture;
+using Card.Types;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using Room;
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Card
@@ -23,7 +23,24 @@ namespace Card
         private Vector3 originPosition;
         private bool invalidated = false;
         private bool disabled = false;
-        public Action onInvalidate = null;
+        public CardData CopySource { get; set; }
+        public bool ResistedInvalidation { get; private set; }
+        public bool InvalidatedAttack { get; private set; }
+        public int StabBuff { get; set; }
+        public bool IsOpened => CurrentDeployment == CardDeployment.Opened && !Disabled && !Invalidated;
+        public bool IsActiveAttack => IsOpened && cardData.CardType is AttackCard ||
+            CurrentDeployment == CardDeployment.Turned && cardData != null && cardData.CardType is OchsAttack &&
+            !Disabled && !Invalidated;
+        public int ModifiedDamage => cardData.Damage + DamageBuff - DamageDebuff +
+            (cardData.Attack == CardData.AttackType.Stab ? StabBuff : 0);
+        public PlanCard NextCard
+        {
+            get
+            {
+                int next = DuelManager.StrategyPlanOrder + 1;
+                return next < OwnerFieldCtrl.StrategyPlans.Length ? OwnerFieldCtrl.GetCard(next) : null;
+            }
+        }
 
         public bool CanMove { get; set; } = false;
         private bool CanDrag => CanMove && OwnerFieldCtrl is PlayerController &&
@@ -42,8 +59,17 @@ namespace Card
             get => invalidated;
             set
             {
-                if (CanInvalidate)
-                    invalidated = value;
+                if (!value)
+                {
+                    invalidated = false;
+                    return;
+                }
+                if (!CanInvalidate || Disabled || invalidated || ResistedInvalidation) return;
+
+                if (IsOpened && cardData.CardType.ResistInvalidation(this))
+                    ResistedInvalidation = true;
+                else
+                    invalidated = true;
             }
         }
         /// <summary>
@@ -54,7 +80,7 @@ namespace Card
             get => disabled;
             set
             {
-                cardSprite.color = backgroundSprite.color = Color.red;
+                cardSprite.color = backgroundSprite.color = value ? Color.red : Color.white;
                 disabled = value;
             }
         }
@@ -111,7 +137,11 @@ namespace Card
 
         public void Initialize(CardData cardData, FieldController ownerFieldCtrl)
         {
-            this.cardData = cardData;
+            transform.DOKill();
+            CopySource = null;
+            ResistedInvalidation = false;
+            InvalidatedAttack = false;
+            StabBuff = 0;
             DamageBuff = 0;
             DamageDebuff = 0;
             CanInvalidate = true;
@@ -121,7 +151,7 @@ namespace Card
             currentDeployment = CardDeployment.Placed;
             CurrentStrategyPlan = null;
             OwnerFieldCtrl = ownerFieldCtrl;
-            cardSprite.sprite = AssetDatabase.Instance.CardSprites[cardData.ThisCardCode];
+            Reveal(cardData);
             cardSprite.color = backgroundSprite.color = Color.white;
         }
         public void Initialize(CardData.CardCode cardCode, FieldController ownerFieldCtrl)
@@ -129,61 +159,81 @@ namespace Card
             Initialize(Array.Find(AssetDatabase.Instance.CardsData, x => x.ThisCardCode == cardCode), ownerFieldCtrl);
         }
 
+        public void Reveal(CardData data)
+        {
+            cardData = data;
+            cardSprite.sprite = data == null ? null : data.CardSprite;
+        }
+
+        public bool CanOpen(PostureType posture)
+        {
+            return !Disabled && !Invalidated && cardData != null && cardData.CanOpen(posture);
+        }
+
         public void Open()
         {
-            CurrentDeployment = CardDeployment.Opened;
+            if (CurrentDeployment != CardDeployment.Placed || cardData == null || Disabled || Invalidated) return;
 
-            if (!Disabled && !Invalidated)
-            {
-                cardData.Open(OwnerFieldCtrl);
-            }
-#if UNITY_EDITOR
-            else
-            {
-                Debug.Log("Open is Denied");
-            }
-#endif
+            CurrentDeployment = CardDeployment.Opened;
+            PlanCard opponent = OwnerFieldCtrl.OpponentField.CurrentCard;
+
+            // 후공의 카드가 공개된 뒤 선공의 지속 효과와 가드를 먼저 판정한다.
+            if (opponent != null && opponent.IsOpened) opponent.Match(this);
+            if (Invalidated || Disabled) return;
+
+            cardData.Open(OwnerFieldCtrl);
+            if (OwnerFieldCtrl.CurrentCard == this && opponent != null && opponent.IsOpened)
+                Match(opponent);
+        }
+
+        public void Match(PlanCard opponent)
+        {
+            if (!IsOpened || opponent.Invalidated || opponent.Disabled) return;
+
+            bool isAttack = opponent.IsActiveAttack;
+            cardData.CardType.Match(this, opponent);
+            if (isAttack && opponent.Invalidated) InvalidatedAttack = true;
         }
 
         public void Turn()
         {
+            if (CurrentDeployment != CardDeployment.Placed || Disabled || !CanTurn) return;
+
             CurrentDeployment = CardDeployment.Turned;
-            cardData.Turn(OwnerFieldCtrl);
+            OwnerFieldCtrl.PostureCtrl.SelectTurnPosture();
         }
 
         public void Disable()
         {
             CurrentDeployment = CardDeployment.Disabled;
-            cardData.Disable(OwnerFieldCtrl);
+            Disabled = true;
         }
 
         public UniTask ClashStart()
         {
-            if (!Disabled && !Invalidated)
+            if (IsOpened || IsActiveAttack) cardData.ClashStart(OwnerFieldCtrl);
+            return UniTask.CompletedTask;
+        }
+
+        public UniTask CalculateDamage()
+        {
+            if (IsActiveAttack)
             {
-                cardData.ClashStart(OwnerFieldCtrl);
+                FieldController opponent = OwnerFieldCtrl.OpponentField;
+                cardData.CardType.Execute(this, opponent.CurrentCard, OwnerFieldCtrl, opponent);
             }
-#if UNITY_EDITOR
-            else
-            {
-                Debug.Log("Clash is Denied");
-            }
-#endif
             return UniTask.CompletedTask;
         }
 
         public UniTask Clash()
         {
-            if (!Disabled && !Invalidated)
-            {
-                cardData.Clash(OwnerFieldCtrl);
-            }
+            if (IsOpened) cardData.Clash(OwnerFieldCtrl);
             return UniTask.CompletedTask;
         }
 
         public UniTask ClashEnd()
         {
-            cardData.ClashEnd(OwnerFieldCtrl);
+            if (IsOpened) cardData.ClashEnd(OwnerFieldCtrl);
             return UniTask.CompletedTask;
         }
 

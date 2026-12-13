@@ -38,14 +38,6 @@ namespace Strategium
                 {
                     Room.DeckZoneController.deckList.Add(Inventory.Content[i].GetComponent<DraggableCard>().CardData);
                 }
-#if UNITY_EDITOR
-                string debugCardList = "Card list: ";
-                foreach (var card in Room.DeckZoneController.deckList)
-                {
-                    debugCardList += '\n' + card.ThisCardCode.ToString();
-                }
-                Debug.Log(debugCardList);
-#endif
                 PhotonNetwork.JoinLobby();
             }
         }
@@ -53,6 +45,7 @@ namespace Strategium
         private void ConnectUsingSettings()
         {
             PhotonNetwork.ConnectUsingSettings();
+            PhotonNetwork.GameVersion = "swordcraft-2";
             loadingButtonText.text = "Loading...";
         }
 

@@ -1,12 +1,5 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 using Card;
-using Card.Posture;
-using Cysharp.Threading.Tasks;
-using Photon.Pun;
-using Photon.Realtime;
-using ExitGames.Client.Photon;
+using UnityEngine;
 
 namespace Room
 {
@@ -20,6 +13,7 @@ namespace Room
         [SerializeField]
         private GameObject disabling;
         private bool isSelecting = false;
+        private int selectionFrame;
         private StrategyPlan CurrentStrategyPlan => PlayerController.Instance.StrategyPlans[DuelManager.StrategyPlanOrder];
         public bool IsSelecting => isSelecting;
         public bool CanOpen => opening.activeSelf;
@@ -28,91 +22,61 @@ namespace Room
         private void Awake()
         {
             InactivateOptions();
+            PhaseEventBus.Subscribe(Phase.GameOver, InactivateOptions);
         }
 
         private void Update()
         {
-            if (PhaseManager.CurrentPhase == Phase.Duel) HandlePlanCard();
+            if (!isSelecting || selectionFrame == Time.frameCount || PhaseManager.CurrentPhase != Phase.Duel || !Input.GetMouseButtonUp(0)) return;
+            if (!Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo)) return;
+
+            float angle = Vector3.SignedAngle(Vector3.forward, hitInfo.point - transform.position, Vector3.up);
+            if (Mathf.Abs(angle) <= 90f && CanOpen)
+                Deploy(CardDeployment.Opened);
+            else if (CanTurn && (!CanOpen || Mathf.Abs(angle) > 90f))
+                Deploy(CardDeployment.Turned);
         }
 
-        private void HandlePlanCard()
-        {
-            if (isSelecting && Input.GetMouseButtonUp(0))
-            {
-                Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo);
-
-                PlanCard planCard = CurrentStrategyPlan.FirstPlacedPlanCard;
-                float angle = Vector3.SignedAngle(Vector3.forward, hitInfo.point - transform.position, Vector3.up);
-
-                // forwards, Open
-                if (angle <= 90f && angle >= -90f && !planCard.Disabled && CanOpen)
-                {
-                    SendDeployment(CardDeployment.Opened);
-                    planCard.Open();
-                }
-                // backwards, Turn
-                else if ((angle > 90f || angle < -90f) && !planCard.Disabled && CanTurn)
-                {
-                    SendDeployment(CardDeployment.Turned);
-                    planCard.Turn();
-                }
-                // Disable
-                else
-                {
-                    SendDeployment(CardDeployment.Disabled);
-                    planCard.Disable();
-                }
-
-                isSelecting = false;
-                InactivateOptions();
-
-                Debug.Log("Complete to select");
-            }
-        }
-
-        /// <summary>
-        /// Appear the options to select deployment of the plan card.<br/>
-        /// After selecting, send changed deployment of plan card to opponent and swap action token.
-        /// </summary>
         public void SelectDeployment(PlanCard planCard)
         {
             isSelecting = true;
+            selectionFrame = Time.frameCount;
             transform.position = planCard.CurrentStrategyPlan.transform.position;
-            ActivateOptions(planCard);
+            opening.SetActive(planCard.CanOpen(PlayerController.Instance.PostureCtrl.CurrentPosture));
+            turning.SetActive(!planCard.Disabled && planCard.CanTurn);
+            if (!CanOpen && !CanTurn) Deploy(CardDeployment.Disabled);
         }
 
-        private void SendDeployment(CardDeployment deployment)
+        public void Deploy(CardDeployment deployment)
         {
-            new RaiseEventData<CardDeployment>(PlayerController.Instance.SelfUserType, deployment).RaiseDuelEvent(DuelEventCode.SetCardDeployment);
-            //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetCardDeployment,
-            //    JsonUtility.ToJson(new RaiseEventData(UserType.Player, (int)deployment)),
-            //    RaiseEventOptions.Default,
-            //    SendOptions.SendReliable);
-        }
+            if (!isSelecting) return;
+            PlanCard planCard = CurrentStrategyPlan.FirstPlacedPlanCard;
+            if (deployment == CardDeployment.Opened && !CanOpen) return;
+            if (deployment == CardDeployment.Turned && !CanTurn) return;
+            if (deployment == CardDeployment.Disabled && (CanOpen || CanTurn)) return;
+            if (deployment == CardDeployment.Placed) return;
 
-        private void ActivateOptions(PlanCard planCard)
-        {
-            if (planCard.Disabled)
+            InactivateOptions();
+            switch (deployment)
             {
-                disabling.SetActive(true);
-                return;
+                case CardDeployment.Opened:
+                    planCard.Open();
+                    break;
+                case CardDeployment.Turned:
+                    planCard.Turn();
+                    break;
+                case CardDeployment.Disabled:
+                    planCard.Disable();
+                    break;
             }
 
-            if (planCard.CardData.RequiredPosture.HasFlag(PlayerController.Instance.PostureCtrl.CurrentPosture))
-            {
-                opening.SetActive(true);
-            }
-            else if (!planCard.CanTurn)
-            {
-                disabling.SetActive(true);
-            }
-
-            if (planCard.CanTurn)
-                turning.SetActive(true);
+            // 듀플리에렌이 실제로 복사한 경우에만 이전 카드의 정보를 공개한다.
+            PlayerController.Instance.SendDeployment();
         }
 
         private void InactivateOptions()
         {
+            isSelecting = false;
             opening.SetActive(false);
             disabling.SetActive(false);
             turning.SetActive(false);

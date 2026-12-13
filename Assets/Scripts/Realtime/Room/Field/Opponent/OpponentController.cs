@@ -2,19 +2,18 @@ using Card;
 using ExitGames.Client.Photon;
 using Photon.Pun;
 using Photon.Realtime;
-using System.Collections.Generic;
+using System;
 using UnityEngine;
 
 namespace Room
 {
-    public class OpponentController : FieldController, IInRoomCallbacks, IOnEventCallback
+    public class OpponentController : FieldController, IInRoomCallbacks
     {
         [SerializeField]
         private CardStackController deck;
         [SerializeField]
         private CardStackController dust;
-        public bool IsReadyToPlay { get; private set; } = false;
-        private List<CardData.CardCode> pendingPlanCards;
+        private string[] commitments;
         public bool IsReadyPlanCard { get; set; } = false;
         public override FieldController OpponentField => PlayerController.Instance;
 
@@ -76,61 +75,71 @@ namespace Room
 
         public void OnMasterClientSwitched(Player newMasterClient) { }
 
-        public void PlacePendingPlanCards()
+        public void PlacePlanCards(string[] hashes)
         {
-            if (pendingPlanCards == null || pendingPlanCards.Count != StrategyPlans.Length || IsReadyPlanCard) return;
+            if (IsReadyPlanCard || !PlanCommitment.IsValid(hashes, StrategyPlans.Length))
+                throw new InvalidOperationException("Invalid strategy commitments.");
 
-            List<CardData.CardCode> cardCodeList = pendingPlanCards;
-            pendingPlanCards = null;
-            Debug.Log($"Receive {cardCodeList[0]}, {cardCodeList[1]}, {cardCodeList[2]}");
-
-            for (int i = 0; i < cardCodeList.Count; i++)
+            commitments = hashes;
+            foreach (var plan in StrategyPlans)
             {
-                GameObject planCardObj = ObjectPool.GetObject("Card Pool");
-                planCardObj.GetComponent<PlanCard>().Initialize(cardCodeList[i], this);
-                planCardObj.transform.rotation = Quaternion.Euler(0, 0, 180f);
-                planCardObj.GetComponent<PlanCard>().CanMove = false;
-                StrategyPlans[i].PlaceCard(planCardObj);
+                GameObject obj = ObjectPool.GetObject("Card Pool");
+                PlanCard card = obj.GetComponent<PlanCard>();
+                card.Initialize(null, this);
+                card.CanMove = false;
+                plan.PlaceCard(obj);
             }
 
             IsReadyPlanCard = true;
         }
 
-        public void OnEvent(EventData photonEvent)
+        private CardData VerifyCard(int slot, CardProof proof)
         {
-            if (PhaseManager.CurrentPhase == Phase.GameOver) return;
-            if (photonEvent.IsEventCodeEqual(DuelEventCode.Ready))
-            {
-                IsReadyToPlay = photonEvent.ConvertEventData<bool>().content;
-            }
+            if (!PlanCommitment.Verify(commitments[slot], PhaseManager.TurnCount, slot, proof))
+                throw new InvalidOperationException("Card does not match the confirmed strategy.");
 
-            if (photonEvent.IsEventCodeEqual(DuelEventCode.SendCardData))
-            {
-                pendingPlanCards = photonEvent.ConvertEventData<List<CardData.CardCode>>().content;
-                if (PhaseManager.CurrentPhase == Phase.StrategyPlan) PlacePendingPlanCards();
-            }
+            return Array.Find(AssetDatabase.Instance.CardsData, data => data.ThisCardCode == proof.code)
+                ?? throw new InvalidOperationException("Missing card data.");
+        }
 
-            if (photonEvent.IsEventCodeEqual(DuelEventCode.SetCardDeployment))
-            {
-                var data = photonEvent.ConvertEventData<CardDeployment>();
+        public void ApplyDeployment(CardPlay play)
+        {
+            PlanCard card = CurrentCard;
+            int slot = DuelManager.StrategyPlanOrder;
+            if (play == null || card == null || card.CurrentDeployment != CardDeployment.Placed ||
+                play.proofs == null || (play.deployment != CardDeployment.Opened && play.proofs.Length != 0))
+                throw new InvalidOperationException("Unexpected card deployment.");
 
-                if (data.targetUser == SelfUserType)
-                {
-                    switch (data.content)
+            switch (play.deployment)
+            {
+                case CardDeployment.Opened when !card.Disabled:
+                    if (play.proofs.Length < 1 || play.proofs.Length > 2)
+                        throw new InvalidOperationException("Missing or unexpected proof.");
+
+                    CardData data = VerifyCard(slot, play.proofs[0]);
+                    if (card.Invalidated || !data.CanOpen(PostureCtrl.CurrentPosture))
+                        throw new InvalidOperationException("Invalid opening posture.");
+
+                    if (play.proofs.Length == 2)
                     {
-                        case CardDeployment.Opened:
-                            CurrentCard.Open();
-                            break;
-                        case CardDeployment.Turned:
-                            CurrentCard.Turn();
-                            break;
-                        case CardDeployment.Disabled:
-                            CurrentCard.Disable();
-                            break;
-                        default:
-                            throw new System.NotImplementedException();
+                        if (data.ThisCardCode != CardData.CardCode.Dupliaren || slot == 0)
+                            throw new InvalidOperationException("Unexpected card copy.");
+                        card.CopySource = VerifyCard(slot - 1, play.proofs[1]);
                     }
-                }
+
+                    card.Reveal(data);
+                    card.Open();
+                    if ((CurrentCard != card) != (play.proofs.Length == 2))
+                        throw new InvalidOperationException("Card copy does not match the deployment.");
+                    break;
+                case CardDeployment.Turned when !card.Disabled && card.CanTurn:
+                    card.Turn();
+                    break;
+                case CardDeployment.Disabled when card.Disabled || !card.CanTurn:
+                    card.Disable();
+                    break;
+                default:
+                    throw new InvalidOperationException("Illegal card deployment.");
             }
         }
     }

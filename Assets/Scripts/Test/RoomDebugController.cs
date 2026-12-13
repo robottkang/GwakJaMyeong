@@ -1,8 +1,6 @@
 using Card;
 using Card.Posture;
-using Cysharp.Threading.Tasks;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using EasyButton = EasyButtons.ButtonAttribute;
@@ -55,7 +53,7 @@ namespace Room.Diagnostics
 
         private void Start()
         {
-            if (!GameManager.Instance.EnabledDebug)
+            if (!GameManager.Instance.EnabledDebug || Photon.Pun.PhotonNetwork.InRoom)
             {
                 Destroy(this);
             }
@@ -63,13 +61,6 @@ namespace Room.Diagnostics
 
         private void SetMyDeck()
         {
-            string debugCardList = "Set My Deck: ";
-            foreach (var card in myDeck)
-            {
-                debugCardList += '\n' + card.ThisCardCode.ToString();
-            }
-            Debug.Log(debugCardList);
-            
             FindObjectOfType<DeckZoneController>()
                 .SetDeck(shuffleMyDeck ? DeckZoneController.Shuffle(myDeck) : myDeck);
         }
@@ -86,25 +77,22 @@ namespace Room.Diagnostics
 
         private void ChangeOpponentPosture()
         {
-            var eventData = new ExitGames.Client.Photon.EventData() { Code = (byte)DuelEventCode.SendPosture };
-            eventData.Parameters[Photon.Realtime.ParameterCode.Data] = JsonUtility.ToJson(new RaiseEventData<PostureType>(OpponentController.Instance.SelfUserType, opponentPosture));
-
-            (FindObjectOfType<OpponentController>().PostureCtrl as OpponentPostureController).OnEvent(eventData);
+            OpponentController.Instance.PostureCtrl.ChangePosture(opponentPosture);
         }
 
         private void SetOpponentStrategyPlans()
         {
-            var cardCodes = new List<CardData.CardCode>() {
-                opponentStrategyPlans[0].ThisCardCode,
-                opponentStrategyPlans[1].ThisCardCode,
-                opponentStrategyPlans[2].ThisCardCode
-            };
+            OpponentController opponent = OpponentController.Instance;
+            if (opponent.IsReadyPlanCard || opponentStrategyPlans.Count != opponent.StrategyPlans.Length) return;
 
-            var eventData = new ExitGames.Client.Photon.EventData() { Code = (byte)DuelEventCode.SendCardData };
-            eventData.Parameters[Photon.Realtime.ParameterCode.Data] = JsonUtility.ToJson(new RaiseEventData<List<CardData.CardCode>>(OpponentController.Instance.SelfUserType, cardCodes));
-            eventData.Parameters[Photon.Realtime.ParameterCode.ActorNr] = 1;
+            for (int i = 0; i < opponent.StrategyPlans.Length; i++)
+            {
+                GameObject obj = ObjectPool.GetObject("Card Pool");
+                obj.GetComponent<PlanCard>().Initialize(opponentStrategyPlans[i], opponent);
+                opponent.StrategyPlans[i].PlaceCard(obj);
+            }
 
-            FindObjectOfType<OpponentController>().OnEvent(eventData);
+            opponent.IsReadyPlanCard = true;
         }
 
         private void ControlOpponentPlanCard()
@@ -121,16 +109,11 @@ namespace Room.Diagnostics
                     OpponentController.Instance.CurrentCard.Turn();
                     break;
                 case CardDeployment.Disabled:
-                    OpponentController.Instance.CurrentCard.CurrentDeployment = CardDeployment.Disabled;
+                    OpponentController.Instance.CurrentCard.Disable();
                     break;
                 default:
                     throw new NotImplementedException();
             }
-            DuelManager.TurnOverActionToken();
-
-            var eventData = new ExitGames.Client.Photon.EventData() { Code = (byte)DuelEventCode.CompleteCardAction };
-            eventData.Parameters[Photon.Realtime.ParameterCode.ActorNr] = 1;
-            DuelManager.Instance.OnEvent(eventData);
         }
 
         private enum TestMethod

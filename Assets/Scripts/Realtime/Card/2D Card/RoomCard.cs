@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Room;
@@ -8,33 +6,18 @@ namespace Card
 {
     public class RoomCard : DraggableCard
     {
-        [ReadOnly, SerializeField]
-        private bool canMove = false;
-
-        protected override void Awake()
-        {
-            base.Awake();
-
-            PhaseEventBus.Subscribe(Phase.StrategyPlan, () =>
-            {
-                canMove = true;
-            });
-            PhaseEventBus.Subscribe(Phase.Duel, () => 
-            {
-                canMove = false;
-            });
-        }
+        private bool CanDrag => PhaseManager.CurrentPhase == Phase.StrategyPlan && !PlayerController.Instance.IsReadyPlanCard;
 
         public override void OnBeginDrag(PointerEventData eventData)
         {
-            if (!canMove || PlayerController.Instance.IsReadyPlanCard) return;
+            if (!CanDrag) return;
 
             base.OnBeginDrag(eventData);
         }
 
         public override void OnEndDrag(PointerEventData eventData)
         {
-            if (!canMove || PlayerController.Instance.IsReadyPlanCard) return;
+            if (!CanDrag) return;
 
             base.OnEndDrag(eventData);
 
@@ -58,7 +41,7 @@ namespace Card
 
         public override void OnDrag(PointerEventData eventData)
         {
-            if (!canMove || PlayerController.Instance.IsReadyPlanCard) return;
+            if (!CanDrag) return;
 
             base.OnDrag(eventData);
         }
