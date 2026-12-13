@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -20,17 +19,18 @@ namespace Strategium
 
         public void OnDrop(PointerEventData eventData)
         {
-            if (transform.childCount >= maxCardCount) return;
-
-            AddCard(eventData.pointerDrag);
+            if (eventData.pointerDrag != null && eventData.pointerDrag.TryGetComponent(out DeckBuildingCard card))
+                AddCard(card);
         }
 
-        private void AddCard(GameObject card)
+        public void AddCard(DeckBuildingCard card)
         {
-            card.transform.SetParent(transform);
-            card.GetComponent<DeckBuildingCard>().addedToInventory = true;
+            bool isInDeck = content.Contains(card.gameObject);
+            if (!isInDeck && content.Count >= maxCardCount) return;
 
-            content.Add(card);
+            card.transform.SetParent(transform);
+            card.addedToInventory = true;
+            if (!isInDeck) content.Add(card.gameObject);
             SortChildren();
         }
 
@@ -42,7 +42,8 @@ namespace Strategium
 
         private static void SortChildren()
         {
-            content.Sort((x, y) => (x.GetComponent<DraggableCard>().CardData.ThisCardCode > y.GetComponent<DraggableCard>().CardData.ThisCardCode) ? 1 : -1);
+            content.Sort((x, y) => x.GetComponent<DraggableCard>().CardData.ThisCardCode
+                .CompareTo(y.GetComponent<DraggableCard>().CardData.ThisCardCode));
 
             // 자식 순서를 정렬된 리스트 순서로 업데이트
             for (int i = 0; i < content.Count; i++)

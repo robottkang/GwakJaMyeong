@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using Strategium;
@@ -31,10 +29,10 @@ namespace Card
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (timeToStartButtonDown - 0.5f < Time.time && eventData.button == PointerEventData.InputButton.Left)
+            if (!eventData.dragging && Time.time - timeToStartButtonDown < 0.5f && eventData.button == PointerEventData.InputButton.Left)
             {
                 if (!addedToInventory)
-                    FindObjectOfType<Inventory>().OnDrop(eventData);
+                    FindObjectOfType<Inventory>().AddCard(this);
                 else
                     ComeBackToSpace();
             }
@@ -42,6 +40,7 @@ namespace Card
 
         private void ComeBackToSpace()
         {
+            addedToInventory = false;
             Inventory.RemoveCard(gameObject);
             transform.position = OriginParent.position;
             transform.SetParent(OriginParent);
