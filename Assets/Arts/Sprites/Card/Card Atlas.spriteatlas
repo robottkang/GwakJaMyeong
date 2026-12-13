@@ -31,7 +31,6 @@ SpriteAtlas:
       m_CrunchedCompression: 0
       m_AllowsAlphaSplitting: 0
       m_Overridden: 0
-      m_IgnorePlatformSupport: 0
       m_AndroidETC2FallbackOverride: 0
       m_ForceMaximumCompressionQuality_BC6H_BC7: 0
     packingSettings:
@@ -49,27 +48,6 @@ SpriteAtlas:
     bindAsDefault: 1
     isAtlasV2: 0
     cachedData: {fileID: 0}
-    packedSpriteRenderDataKeys:
-    - b735e712bc2d3eb4b9f31eae6d2be659: -1941489708
-    - b735e712bc2d3eb4b9f31eae6d2be659: -109491559
-    - b735e712bc2d3eb4b9f31eae6d2be659: -924019559
-    - 4e45f754c7961604dafa16a32ea25524: 21300000
-    - 90abc8d4955240e489fed83b3aff3bac: 2141518011
-    - 90abc8d4955240e489fed83b3aff3bac: 367829299
-    - 90abc8d4955240e489fed83b3aff3bac: 218986069
-    - 90abc8d4955240e489fed83b3aff3bac: -1212573128
-    - 90abc8d4955240e489fed83b3aff3bac: 1923786314
-    - 90abc8d4955240e489fed83b3aff3bac: 1354630272
-    - 90abc8d4955240e489fed83b3aff3bac: 717793448
-    - 90abc8d4955240e489fed83b3aff3bac: 1361101340
-    - 728be3ecfffd92e4bb27a36170499fab: 1004122004
-    - 728be3ecfffd92e4bb27a36170499fab: 100111307
-    - 728be3ecfffd92e4bb27a36170499fab: -317222441
-    - 728be3ecfffd92e4bb27a36170499fab: 195706132
-    - 728be3ecfffd92e4bb27a36170499fab: -1129671814
-    - 728be3ecfffd92e4bb27a36170499fab: -2143247162
-    - 728be3ecfffd92e4bb27a36170499fab: 2066380044
-    - 0099a05d9ff2b154d818c84ae201da5f: 21300000
   m_MasterAtlas: {fileID: 0}
   m_PackedSprites:
   - {fileID: -1941489708, guid: b735e712bc2d3eb4b9f31eae6d2be659, type: 3}
