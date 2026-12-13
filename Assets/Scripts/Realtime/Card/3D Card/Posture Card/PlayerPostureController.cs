@@ -1,127 +1,53 @@
-using Card;
 using Card.Posture;
-using ExitGames.Client.Photon;
-using Photon.Pun;
-using Photon.Realtime;
-using Room.Opponent;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Room
 {
-    public class PlayerPostureController : PostureController, IOnEventCallback
+    public class PlayerPostureController : PostureController
     {
         [Header("- Posture Objects")]
         [SerializeField]
         private PostureInfo[] postureInfos = new PostureInfo[4];
 
+        private int selectionFrame;
+
         private void Start()
         {
-            Initialize();
+            UpdatePostureInfos();
         }
 
-        // change the posture's data and transform depending on the mouse position when on mouse up
-        private void Update()
+        private void LateUpdate()
         {
-            if (!(Input.GetMouseButtonUp(0) && isPostureChanging)) return;
+            if (!IsPostureChanging || selectionFrame == Time.frameCount || !Input.GetMouseButtonUp(0)) return;
+            if (UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() == true) return;
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            Plane board = new(Vector3.up, transform.position);
+            if (!board.Raycast(ray, out float distance)) return;
 
-            Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit mouseRaycastHit, Mathf.Infinity, LayerMask.GetMask("Board"));
-
-            Vector3 v = mouseRaycastHit.point - transform.position;
-            const float minDistanceToChangePosture = 1f;
-
-            if (v.magnitude > minDistanceToChangePosture)
-            {
-                float angle = Vector3.SignedAngle(Vector3.forward, v, Vector3.up);
-                ChangePosture(angle);
-            }
+            Vector3 point = ray.GetPoint(distance);
+            ChangePosture(point, Vector3.SignedAngle(Vector3.forward, point - transform.position, Vector3.up));
         }
 
-        private void ChangePosture(float angle)
+        private void ChangePosture(Vector3 point, float angle)
         {
             foreach (var postureInfo in postureInfos)
             {
-                // if point is in the range of the angle
+                if (!CanChoose(postureInfo.posture) ||
+                    Vector3.Distance(point, postureInfo.postureObject.transform.position) > 0.95f) continue;
                 if ((postureInfo.startAngle < postureInfo.endAngle && postureInfo.startAngle <= angle && angle <= postureInfo.endAngle) ||
                     (postureInfo.startAngle > postureInfo.endAngle && (postureInfo.startAngle <= angle || angle <= postureInfo.endAngle)))
                 {
-                    ChangePosture(postureInfo.posture);
-                    InactivatePostureInfos();
+                    Choose(postureInfo.posture);
                     return;
                 }
             }
         }
 
-        public override void ChangePosture(PostureType posture)
+        protected override void UpdatePostureInfos()
         {
-            SetPosture(posture);
-
-            new RaiseEventData<PostureType>(UserType.Player, postureCard.CurrentPosture).RaiseDuelEvent(DuelEventCode.SendPosture);
-            /*PhotonNetwork.RaiseEvent((byte)DuelEventCode.SendPosture,
-                JsonUtility.ToJson(new RaiseEventData(UserType.Opponent, postureCard.CurrentPosture)),
-                RaiseEventOptions.Default,
-                SendOptions.SendReliable);*/
-
-            if (PhaseManager.CurrentPhase != Phase.Duel) return;
-
-            if (posture == PostureType.Ochs && PlayerController.Instance.CurrentCard.CurrentDeployment == CardDeployment.Turned)
-            {
-                PlaceOchs_acttack(PlayerController.Instance);
-            }
-        }
-
-        private void SetPosture(PostureType posture)
-        {
-            prevPosture = PostureCard.CurrentPosture;
-            postureCard.CurrentPosture = posture;
-            isPostureChanging = false;
-        }
-
-        public override void SelectPosture(PostureType availablePosture = ~PostureType.None)
-        {
-            isPostureChanging = true;
-
-            if (PostureCard.CurrentPosture == PostureType.Pflug)
-            {
-                availablePosture &= ~PostureType.Pflug;
-            }
-
+            selectionFrame = Time.frameCount;
             foreach (var postureInfo in postureInfos)
-            {
-                if (availablePosture.HasFlag(postureInfo.posture))
-                    postureInfo.postureObject.SetActive(true);
-            }
-        }
-
-        private void InactivatePostureInfos()
-        {
-            foreach (var postureInfo in postureInfos)
-            {
-                postureInfo.postureObject.SetActive(false);
-            }
-        }
-
-        public override void UndoPosture()
-        {
-            ChangePosture(prevPosture);
-            prevPosture = PostureCard.CurrentPosture;
-        }
-
-        private void Initialize()
-        {
-            InactivatePostureInfos();
-        }
-
-        public void OnEvent(EventData photonEvent)
-        {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SendPosture))
-            {
-                var data = photonEvent.ConvertEventData<PostureType>();
-
-                if (data.TargetUser == UserType.Player)
-                    SetPosture(data.content);
-            }
+                postureInfo.postureObject.SetActive(CanChoose(postureInfo.posture));
         }
 
         [System.Serializable]
@@ -129,7 +55,7 @@ namespace Room
         {
             public PostureType posture;
             public GameObject postureObject;
-            [Tooltip("The foward direction is zero degrees")]
+            [Tooltip("The forward direction is zero degrees")]
             [Range(-180f, 180f)]
             public float startAngle;
             [Range(-180f, 180f)]

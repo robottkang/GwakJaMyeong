@@ -1,46 +1,40 @@
-using System.Collections;
+using Card;
+using Swordcraft;
 using System.Collections.Generic;
 using UnityEngine;
-using Photon.Pun;
 
 namespace Room
 {
-    public abstract class FieldController : MonoBehaviourPun
+    public abstract class FieldController : MonoBehaviour
     {
-        [Header("- References")]
         [SerializeField]
-        private StrategyPlan[] strategyPlans = new StrategyPlan[3];
+        private StrategyPlan[] strategyPlans;
         [SerializeField]
-        protected PostureController postureCtrl;
-        protected int hp = 10;
+        private PostureController postureCtrl;
+        [SerializeField]
+        private CardStackController deck, dust;
 
-        public static bool IsChangingAnyPosture => PlayerController.Instance.PostureCtrl.IsPostureChanging
-            || Opponent.OpponentController.Instance.PostureCtrl.IsPostureChanging;
-
-        public int Hp => hp;
+        public int Hp { get; private set; } = 10;
         public PostureController PostureCtrl => postureCtrl;
         public StrategyPlan[] StrategyPlans => strategyPlans;
-        public Card.PlanCard CurrentCard => strategyPlans[DuelManager.StrategyPlanOrder].PlacedPlanCardOnTop;
-        public abstract FieldController OpponentField { get; }
+        public PlanCard GetCard(int index) => strategyPlans[index].PlacedPlanCardOnTop;
 
-        public Card.PlanCard GetCard(int index)
+        public void Initialize(ObjectPool pool, Dictionary<string, CardData> cards)
         {
-            return strategyPlans[index].PlacedPlanCardOnTop;
+            foreach (var plan in strategyPlans)
+                plan.Initialize(pool, cards, this);
         }
 
-        public void PlaceCard(GameObject planCard)
+        public void Show(DuelField field, int postures, bool keepDraft)
         {
-            strategyPlans[DuelManager.StrategyPlanOrder].PlaceCard(planCard);
-        }
+            Hp = field.hp;
+            postureCtrl.Show(field.posture, postures);
+            deck.SetCount(field.deckCount);
+            dust.SetCount(field.discardCount);
+            if (keepDraft) return;
 
-        public virtual void ApplyDamage(int damage)
-        {
-            hp -= damage;
-
-            if (hp <= 0)
-            {
-                DuelManager.Instance.EndGame(this);
-            }
+            for (int i = 0; i < strategyPlans.Length; ++i)
+                strategyPlans[i].Show(field, i);
         }
     }
 }

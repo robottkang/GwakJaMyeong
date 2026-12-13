@@ -1,0 +1,196 @@
+using Card;
+using Card.Posture;
+using Cysharp.Threading.Tasks;
+using Button = UnityEngine.UI.Button;
+using NUnit.Framework;
+using Strategium;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+public class DeckBuildingTests
+{
+    [UnityTearDown]
+    public IEnumerator CloseStrategium()
+    {
+        yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator DupliarenCanBeSelectedRemovedAndSelectedAgain()
+    {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Strategium");
+        yield return null;
+
+        DeckBuildingCard[] cards = Object.FindObjectsOfType<DeckBuildingCard>()
+            .Where(card => card.CardData.ThisCardCode == CardData.CardCode.Dupliaren).ToArray();
+        Assert.AreEqual(3, cards.Length);
+
+        PointerEventData click = new(EventSystem.current) { button = PointerEventData.InputButton.Left };
+        foreach (DeckBuildingCard card in cards)
+        {
+            Assert.IsNotNull(card.CardData.CardSprite);
+            card.OnPointerDown(click);
+            card.OnPointerClick(click);
+        }
+        Assert.AreEqual(3, Object.FindObjectOfType<Inventory>().Content.Length);
+
+        DeckBuildingCard first = cards[0];
+        first.OnPointerDown(click);
+        first.OnPointerClick(click);
+        Assert.IsFalse(first.addedToInventory);
+        Assert.AreEqual(2, Object.FindObjectOfType<Inventory>().Content.Length);
+
+        Inventory inventory = Object.FindObjectOfType<Inventory>();
+        PointerEventData drag = new(EventSystem.current) { pointerDrag = first.gameObject };
+        for (int i = 0; i < 2; i++)
+        {
+            first.OnBeginDrag(drag);
+            inventory.OnDrop(drag);
+            first.OnEndDrag(drag);
+            Assert.IsTrue(first.addedToInventory);
+            Assert.AreEqual(3, Object.FindObjectOfType<Inventory>().Content.Length);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator PresetFiltersAndClearKeepTheSamePhysicalCards()
+    {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Strategium");
+        yield return null;
+
+        Button enter = GameObject.Find("Enter Button").GetComponent<Button>();
+        Assert.IsFalse(enter.interactable);
+        GameObject.Find("공격").GetComponent<Button>().onClick.Invoke();
+        GameObject.Find("옥스").GetComponent<Button>().onClick.Invoke();
+        CardGenerator[] slots = Object.FindObjectsOfType<CardGenerator>();
+        Assert.IsNotEmpty(slots);
+        Assert.IsTrue(slots.All(slot => slot.CardData.IsAttack && slot.CardData.CanOpen(PostureType.Ochs)));
+
+        GameObject.Find("기본 덱").GetComponent<Button>().onClick.Invoke();
+        yield return null;
+
+        CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Object.FindObjectOfType<Inventory>().Codes);
+        Assert.IsTrue(enter.interactable);
+        Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().transform.childCount);
+        Assert.IsTrue(Object.FindObjectOfType<Inventory>().Content.All(card => card.activeInHierarchy));
+        Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().Content.Distinct().Count());
+
+        string[] invalid = DeckRules.StarterDeck;
+        invalid[0] = nameof(CardData.CardCode.OchsAttack);
+        Assert.IsFalse(Object.FindObjectOfType<Inventory>().TryLoad(invalid));
+        CollectionAssert.AreEquivalent(DeckRules.StarterDeck, Object.FindObjectOfType<Inventory>().Codes);
+
+        Button clear = GameObject.Find("비우기").GetComponent<Button>();
+        clear.onClick.Invoke();
+        Assert.IsTrue(Object.FindObjectOfType<DeckManager>().IsUsingEscape);
+        GameObject.Find("취소").GetComponent<Button>().onClick.Invoke();
+        Assert.IsFalse(Object.FindObjectOfType<DeckManager>().IsUsingEscape);
+        Assert.AreEqual(11, Object.FindObjectOfType<Inventory>().Content.Length);
+        clear.onClick.Invoke();
+        GameObject.Find("확인").GetComponent<Button>().onClick.Invoke();
+        Assert.IsEmpty(Object.FindObjectOfType<Inventory>().Content);
+        Assert.IsFalse(enter.interactable);
+        Object.FindObjectOfType<DeckManager>().Filter(null, PostureType.None);
+        yield return null;
+
+        Assert.AreEqual(42, Object.FindObjectsOfType<DeckBuildingCard>().Length);
+        foreach (var slot in Object.FindObjectsOfType<CardGenerator>())
+            Assert.AreEqual(3, slot.GetComponentsInChildren<DeckBuildingCard>().Length);
+    }
+
+    [UnityTest]
+    public IEnumerator LocalServerPreservesNamesAndDecks()
+    {
+        yield return new EnterPlayMode();
+        yield return SceneManager.LoadSceneAsync("Strategium");
+        yield return null;
+
+        if (System.Environment.GetEnvironmentVariable("GWAK_TEST_SERVER") != "1")
+            Assert.Ignore("Set GWAK_TEST_SERVER=1 to test the local deck server.");
+
+        UniTask task = CheckLocalServer();
+        while (!task.Status.IsCompleted()) yield return null;
+        task.GetAwaiter().GetResult();
+    }
+
+    private async UniTask CheckLocalServer()
+    {
+        DeckService service = new(Object.FindObjectOfType<Inventory>().destroyCancellationToken);
+        string name = "테스트 덱 " + System.Guid.NewGuid().ToString("N").Substring(0, 12);
+        string copy = name + " 복사";
+        string owned = null;
+        bool copied = false;
+        try
+        {
+            SavedDeck saved = await service.Save(name, DeckRules.StarterDeck);
+            owned = name;
+            Assert.AreEqual(name, saved.name);
+            CollectionAssert.AreEquivalent(DeckRules.StarterDeck, saved.cards);
+            Assert.IsTrue((await service.List()).Any(deck => deck.name == name));
+
+            try
+            {
+                await service.Save(name, saved.cards);
+                Assert.Fail("A new deck must not overwrite an existing name.");
+            }
+            catch (DeckService.Error) { }
+
+            SavedDeck loaded = await service.Load(name);
+            CollectionAssert.AreEquivalent(DeckRules.StarterDeck, loaded.cards);
+            await service.Save(copy, loaded.cards);
+            copied = true;
+            SavedDeck renamed = await service.Rename(name, name + " 수정");
+            owned = renamed.name;
+            CollectionAssert.AreEquivalent(loaded.cards, renamed.cards);
+            await service.Delete(copy);
+            copied = false;
+            await service.Delete(owned);
+            owned = null;
+            Assert.IsFalse((await service.List()).Any(deck => deck.name.StartsWith(name)));
+        }
+        finally
+        {
+            if (copied) await service.Delete(copy);
+            if (owned != null) await service.Delete(owned);
+        }
+    }
+}
+
+public class DeckRulesTests
+{
+    [TestCase("  초보자 덱 01-A_1  ", true)]
+    [TestCase("", false)]
+    [TestCase("    ", false)]
+    [TestCase("덱/이름", false)]
+    [TestCase("1234567890123456789012345", false)]
+    public void DeckNamesMatchTheServerRules(string input, bool valid)
+    {
+        Assert.AreEqual(valid, DeckRules.TryName(input, out string name));
+        if (valid) Assert.AreEqual(input.Trim(), name);
+    }
+
+    [Test]
+    public void SharingRequiresExactlyElevenValidCardsAndAtMostThreeCopies()
+    {
+        string[] cards = DeckRules.StarterDeck;
+        Assert.IsTrue(DeckRules.TryDecode(DeckRules.Encode(cards), out string[] restored));
+        CollectionAssert.AreEqual(cards, restored);
+        Assert.IsFalse(DeckRules.TryDecode("GJM1/Jonhau", out _));
+        Assert.IsFalse(DeckRules.IsValid(cards.Append("Haeng").ToArray()));
+        cards[2] = cards[0];
+        Assert.IsTrue(DeckRules.IsValid(cards));
+        cards[3] = cards[0];
+        Assert.IsFalse(DeckRules.IsValid(cards));
+        foreach (string invalid in new[] { "OchsAttack", "0", "haeng", "Unknown", null })
+        {
+            cards[3] = invalid;
+            Assert.IsFalse(DeckRules.IsValid(cards));
+        }
+    }
+}

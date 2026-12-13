@@ -582,7 +582,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   guideImage: {fileID: 7505945087799975125}
-  hightlighter: {fileID: 0}
   postureGuideSprite: {fileID: 0}
 --- !u!1 &7505945088516902522
 GameObject:

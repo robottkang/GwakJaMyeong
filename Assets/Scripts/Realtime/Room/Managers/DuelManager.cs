@@ -1,177 +1,99 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.Events;
-using Photon.Realtime;
-using ExitGames.Client.Photon;
-using Photon.Pun;
-using Cysharp.Threading.Tasks;
 using Card;
 using Room.UI;
+using Swordcraft;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Events;
 
 namespace Room
 {
-    public class DuelManager : MonoBehaviour, IOnEventCallback
+    // 이 씬에 표시할 수 있는 한 좌석의 정보만 받는다.
+    public class DuelManager : MonoBehaviour
     {
-        public static DuelManager Instance { get; private set; }
-
-        private bool hasOpponentCardActionCompleted = false;
         [SerializeField]
-        private Timer uiTimer = null;
+        private Timer uiTimer;
+        [SerializeField]
+        private PlayerController player;
+        [SerializeField]
+        private OpponentController opponent;
+        [SerializeField]
+        private ObjectPool cardPool;
+        [SerializeField]
+        private HandManager hand;
+        [SerializeField]
+        private CardsConfirmButton confirm;
+        [SerializeField]
+        private ActionTokenIndicator lead;
         [field:SerializeField]
         public UnityEvent OnWin { get; private set; } = new();
         [field:SerializeField]
         public UnityEvent OnLose { get; private set; } = new();
-        private static UserType actionToken = UserType.Player;
-        public static UnityEvent<UserType> OnActionTokenChanged { get; } = new();
-        public static bool IsInDuel { get; private set; } = false;
-        public static int StrategyPlanOrder { get; private set; } = 0;
-        public static UserType ActionToken
+
+        private DuelDisplay display;
+        public DuelSnapshot State { get; private set; }
+        private bool finished;
+
+        public void Initialize(CardData[] assets, Action<DuelCommand> submit)
         {
-            get => actionToken;
-            private set
-            {
-                OnActionTokenChanged.Invoke(value);
-                actionToken = value;
-            }
+            Dictionary<string, CardData> cards = assets.ToDictionary(card => card.ThisCardCode.ToString());
+            display = DuelDisplay.Create(player, opponent, cards);
+            hand.Initialize(player, cards);
+            player.Initialize(cardPool, cards);
+            opponent.Initialize(cardPool, cards);
+            player.Bind(display);
+            player.Selected += submit;
+            confirm.Initialize(player);
+            lead.Show(false, false);
+            uiTimer.StopTimer();
         }
 
-        private System.Threading.CancellationTokenSource ctsOnDestory = new();
-
-        private void Awake()
+        public void Show(ServerMessage message, bool interactive)
         {
-            Instance = this;
-            ctsOnDestory = new();
+            if (finished) return;
 
-            PhotonNetwork.AddCallbackTarget(this);
+            State = message.state;
+            bool end = State.phase == "GameOver" || message.type == "End";
+            bool enabled = !end && interactive && !message.disconnected;
+            player.Render(State, enabled);
+            opponent.Show(State.opponent, 0, false);
+            lead.Show(!end, State.first == State.seat);
+            confirm.Show(player.CanPlan);
+            display.Show(State);
+
+            if (!end) return;
+
+            finished = true;
+            if (State.winner == State.seat) OnWin.Invoke();
+            else if (State.winner != 0) OnLose.Invoke();
+            else uiTimer.ShowMessage(message.message);
+        }
+
+        public void UpdateClock(ServerMessage message)
+        {
+            if (finished) return;
+            if (message.seconds > 0 && message.type != "End") uiTimer.StartTimer(message.seconds);
+            else uiTimer.StopTimer();
+
+            display.Status(message.disconnected ? "상대와 연결이 끊겼습니다. 재접속을 기다립니다." : string.Empty);
+        }
+
+        public void Connecting(string message)
+        {
+            if (finished) return;
+            uiTimer.StopTimer();
+            display.Status(message);
+        }
+
+        public void Feedback(string text)
+        {
+            if (!finished) display.Feedback(text);
         }
 
         private void OnDestroy()
         {
-            PhotonNetwork.RemoveCallbackTarget(this);
-            ctsOnDestory.Cancel();
-            ctsOnDestory.Dispose();
-        }
-
-        public static void ResetStrategyPlans()
-        {
-            StrategyPlanOrder = 0;
-            Opponent.OpponentController.Instance.IsReadyPlanCard = false;
-            PlayerController.Instance.IsReadyPlanCard = false;
-        }
-
-        public static void SetPlayerActionToken(UserType actionToken)
-        {
-            // opponent
-            PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetActionToken,
-                actionToken.GetOpponentUserType(),
-                RaiseEventOptions.Default,
-                SendOptions.SendReliable);
-            // player
-            ActionToken = actionToken;
-        }
-
-        public static void TurnOverActionToken()
-        {
-            SetPlayerActionToken(ActionToken.GetOpponentUserType());
-        }
-
-        private void SwapActionToken()
-        {
-            if (PhotonNetwork.IsMasterClient) TurnOverActionToken();
-        }
-
-        public async UniTask StartDuel()
-        {
-            IsInDuel = true;
-            for (int i = 0; i < 3; i++)
-            {
-                await UniTask.WaitUntil(() => ActionToken == UserType.Player, cancellationToken: ctsOnDestory.Token);
-
-                // Select deployment
-                PlayerController.Instance.PlanCardController.SelectDeployment(PlayerController.Instance.CurrentCard);
-
-                // Wait until player select deployment
-                await UniTask.WaitUntil(() => !PlayerController.Instance.PlanCardController.IsSelecting &&
-                !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
-                
-                CompleteCardAction();
-
-                // Wait until opponent card action completed
-                await UniTask.WaitUntil(() => hasOpponentCardActionCompleted, cancellationToken: ctsOnDestory.Token);
-
-                if (ActionToken == UserType.Player)
-                    await CalcaulateCard(PlayerController.Instance.CurrentCard, Opponent.OpponentController.Instance.CurrentCard);
-                else
-                    await CalcaulateCard(Opponent.OpponentController.Instance.CurrentCard, PlayerController.Instance.CurrentCard);
-
-                StrategyPlanOrder++;
-                hasOpponentCardActionCompleted = false;
-            }
-
-            SwapActionToken();
-
-            IsInDuel = false;
-        }
-
-        private async UniTask CalcaulateCard(PlanCard attacker, PlanCard defender)
-        {
-            Debug.Log($"{attacker.OnwerFieldCtrl}: {attacker.CardData.ThisCardCode}\n{defender.OnwerFieldCtrl}: {defender.CardData.ThisCardCode}");
-
-            UniTask[] cardActionOrder = new UniTask[]
-            {
-                attacker.SumStart(),
-                defender.SumStart(),
-                attacker.Sum(),
-                defender.Sum(),
-                attacker.SumEnd(),
-                defender.SumEnd()
-            };
-
-            foreach (var action in cardActionOrder)
-            {
-                await action;
-                await UniTask.WaitUntil(() => !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
-            }
-        }
-
-        private void CompleteCardAction()
-        {
-            TurnOverActionToken();
-
-            new RaiseEventData<bool>(UserType.Player, true).RaiseDuelEvent(DuelEventCode.CompleteCardAction);
-            //PhotonNetwork.RaiseEvent((byte)DuelEventCode.CompleteCardAction,
-            //    null,
-            //    RaiseEventOptions.Default,
-            //    SendOptions.SendReliable);
-        }
-
-        public void EndGame(FieldController loser)
-        {
-            if (loser is PlayerController)
-            {
-                // Display lose
-                Debug.Log("You Lose");
-                OnLose.Invoke();
-            }
-            else
-            {
-                // Display win
-                Debug.Log("You Win");
-                OnWin.Invoke();
-            }
-        }
-
-        public void OnEvent(EventData photonEvent)
-        {
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.SetActionToken))
-            {
-                ActionToken = (UserType)photonEvent.CustomData;
-            }
-            if (photonEvent.AreEventCodesEqual(DuelEventCode.CompleteCardAction))
-            {
-                hasOpponentCardActionCompleted = true;
-            }
+            if (display != null) Destroy(display.gameObject);
         }
     }
 }

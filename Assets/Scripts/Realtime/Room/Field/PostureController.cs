@@ -1,44 +1,33 @@
-using Card;
 using Card.Posture;
-using Room.Opponent;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using DG.Tweening;
 
 namespace Room
 {
     public abstract class PostureController : MonoBehaviour
     {
-        [Header("- References")]
         [SerializeField]
         protected PostureCard postureCard;
-        [SerializeField]
-        protected Card.CardData ochs_attack;
-        protected PostureType prevPosture = PostureType.None;
-        [SerializeField, ReadOnly()]
-        protected bool isPostureChanging = false;
+        private PostureType available;
 
-        public PostureCard PostureCard => postureCard;
         public PostureType CurrentPosture => postureCard.CurrentPosture;
-        public bool IsPostureChanging => isPostureChanging;
+        public bool IsPostureChanging => available != PostureType.None;
+        public event System.Action<PostureType> Selected;
 
-        public abstract void ChangePosture(PostureType posture);
-
-        public abstract void SelectPosture(PostureType availablePosture = (PostureType)(-1));
-
-        public abstract void UndoPosture();
-
-        protected void PlaceOchs_acttack(FieldController targetField)
+        public void Show(int posture, int mask)
         {
-            PlanCard ochsCard = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
-            ochsCard.Initialize(ochs_attack, targetField);
-            targetField.PlaceCard(ochsCard.gameObject);
-            ochsCard.CurrentDeployment = CardDeployment.Turned;
+            if (posture != 0 && CurrentPosture != (PostureType)posture)
+                postureCard.CurrentPosture = (PostureType)posture;
 
-            ochsCard.DOKill();
-            ochsCard.transform.DOLocalMoveZ(0.5f, 0.5f);
-            ochsCard.transform.DOLocalRotate(new Vector3(0f, 90f, 0f), 0.5f);
+            available = (PostureType)mask;
+            UpdatePostureInfos();
         }
+
+        public bool CanChoose(PostureType posture) => (available & posture) != 0;
+        public void Choose(PostureType posture)
+        {
+            if (CanChoose(posture)) Selected?.Invoke(posture);
+        }
+
+        protected virtual void UpdatePostureInfos() { }
     }
 }

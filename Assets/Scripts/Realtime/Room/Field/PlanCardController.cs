@@ -1,123 +1,64 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using Card;
-using Card.Posture;
-using Cysharp.Threading.Tasks;
-using Photon.Pun;
-using Photon.Realtime;
-using ExitGames.Client.Photon;
 
 namespace Room
 {
     public class PlanCardController : MonoBehaviour
     {
-        [Header("- References")]
         [SerializeField]
-        private GameObject opening;
-        [SerializeField]
-        private GameObject turning;
-        [SerializeField]
-        private GameObject disabling;
-        private bool isSelecting = false;
-        private StrategyPlan CurrentStrategyPlan => PlayerController.Instance.StrategyPlans[DuelManager.StrategyPlanOrder];
-        public bool IsSelecting => isSelecting;
-        public bool CanOpen => opening.activeSelf;
-        public bool CanTurn => turning.activeSelf;
+        private GameObject opening, turning, disabling;
+        private RectTransform openButton, turnButton;
+        private Camera boardCamera;
+        public event System.Action<string> Selected;
 
-        private void Awake()
+        private void Awake() => Hide();
+
+        public void Bind(UI.DuelDisplay display)
         {
-            InactivateOptions();
+            boardCamera = Camera.main;
+            opening.GetComponent<SpriteRenderer>().enabled = false;
+            turning.GetComponent<SpriteRenderer>().enabled = false;
+            openButton = display.DeploymentButton("공개", () => Choose(true), new Color32(22, 93, 91, 255));
+            turnButton = display.DeploymentButton("꺾기", () => Choose(false), new Color32(119, 69, 37, 255));
+            Hide();
         }
 
-        private void Update()
+        public void SelectDeployment(StrategyPlan plan, bool canOpen, bool canTurn)
         {
-            HandlePlanCard();
+            transform.position = plan.transform.position;
+            opening.SetActive(canOpen);
+            turning.SetActive(canTurn);
+            openButton.gameObject.SetActive(canOpen);
+            turnButton.gameObject.SetActive(canTurn);
+            PositionButtons();
         }
 
-        private void HandlePlanCard()
+        private void LateUpdate()
         {
-            if (isSelecting && Input.GetMouseButtonUp(0))
-            {
-                Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo);
-
-                PlanCard planCard = CurrentStrategyPlan.FirstPlacedPlanCard;
-                float angle = Vector3.SignedAngle(Vector3.forward, hitInfo.point - transform.position, Vector3.up);
-
-                // forwards, Open
-                if (angle <= 90f && angle >= -90f && !planCard.Disabled && CanOpen)
-                {
-                    planCard.Open();
-                    SendDeployment(planCard, CardDeployment.Opened);
-                }
-                // backwards, Turn
-                else if ((angle > 90f || angle < -90f) && !planCard.Disabled && CanTurn)
-                {
-                    planCard.Turn();
-                    SendDeployment(planCard, CardDeployment.Turned);
-                }
-                // Disable
-                else
-                {
-                    planCard.Disable();
-                    SendDeployment(planCard, CardDeployment.Disabled);
-                }
-
-                isSelecting = false;
-                InactivateOptions();
-
-                Debug.Log("Complete to select");
-            }
+            if (opening.activeSelf || turning.activeSelf) PositionButtons();
         }
 
-        /// <summary>
-        /// Appear the options to select deployment of the plan card.<br/>
-        /// After selecting, send changed deployment of plan card to opponent and swap action token.
-        /// </summary>
-        public void SelectDeployment(PlanCard planCard)
+        private void PositionButtons()
         {
-            isSelecting = true;
-            transform.position = planCard.CurrentStrategyPlan.transform.position;
-            ActivateOptions(planCard);
+            // 넓은 화면에서는 손패와 겹치지 않도록 보드의 높이에 맞춘다.
+            float scale = Mathf.Min(1f, 1600f * Screen.height / (900f * Mathf.Max(1, Screen.width)));
+            openButton.localScale = turnButton.localScale = Vector3.one * scale;
+            openButton.position = (Vector2)boardCamera.WorldToScreenPoint(opening.transform.position);
+            turnButton.position = (Vector2)boardCamera.WorldToScreenPoint(turning.transform.position);
         }
 
-        private void SendDeployment(PlanCard target, CardDeployment deployment)
+        public void Choose(bool open)
         {
-            target.CurrentDeployment = deployment;
-
-            new RaiseEventData<CardDeployment>(UserType.Player, deployment).RaiseDuelEvent(DuelEventCode.SetCardDepolyment);
-            //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetCardDepolyment,
-            //    JsonUtility.ToJson(new RaiseEventData(UserType.Player, (int)deployment)),
-            //    RaiseEventOptions.Default,
-            //    SendOptions.SendReliable);
+            if (open ? opening.activeSelf : turning.activeSelf)
+                Selected?.Invoke(open ? "Open" : "Turn");
         }
 
-        private void ActivateOptions(PlanCard planCard)
-        {
-            if (planCard.Disabled)
-            {
-                disabling.SetActive(true);
-                return;
-            }
-
-            if (planCard.CardData.RequiredPosture.HasFlag(PlayerController.Instance.PostureCtrl.CurrentPosture))
-            {
-                opening.SetActive(true);
-            }
-            else if (!planCard.CanTurn)
-            {
-                disabling.SetActive(true);
-            }
-
-            if (planCard.CanTurn)
-                turning.SetActive(true);
-        }
-
-        private void InactivateOptions()
+        public void Hide()
         {
             opening.SetActive(false);
             disabling.SetActive(false);
             turning.SetActive(false);
+            if (openButton != null) openButton.gameObject.SetActive(false);
+            if (turnButton != null) turnButton.gameObject.SetActive(false);
         }
     }
 }

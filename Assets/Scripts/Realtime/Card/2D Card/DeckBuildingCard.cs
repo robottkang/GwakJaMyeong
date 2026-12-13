@@ -1,15 +1,19 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using DeckBuilding;
+using Strategium;
 
 namespace Card
 {
-    public class DeckBuildingCard : DragalbeCard, IPointerDownHandler, IPointerClickHandler
+    public class DeckBuildingCard : DraggableCard, IPointerDownHandler, IPointerClickHandler
     {
         public bool addedToInventory = false;
         private float timeToStartButtonDown = 0f;
+        private Inventory inventory;
+
+        public void Initialize(Inventory inventory)
+        {
+            this.inventory = inventory;
+        }
 
         public override void OnBeginDrag(PointerEventData eventData)
         {
@@ -21,7 +25,7 @@ namespace Card
         {
             base.OnEndDrag(eventData);
 
-            if (!addedToInventory) ComeBackToSpace();
+            if (!addedToInventory) ReturnToTable();
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -31,21 +35,24 @@ namespace Card
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (timeToStartButtonDown - 0.5f < Time.time && eventData.button == PointerEventData.InputButton.Left)
+            if (!eventData.dragging && Time.time - timeToStartButtonDown < 0.5f && eventData.button == PointerEventData.InputButton.Left)
             {
                 if (!addedToInventory)
-                    FindObjectOfType<Inventory>().OnDrop(eventData);
+                    inventory.AddCard(this);
                 else
-                    ComeBackToSpace();
+                    ReturnToTable();
             }
         }
 
-        private void ComeBackToSpace()
+        public void ReturnToTable()
         {
-            Inventory.RemoveCard(gameObject);
-            transform.position = OriginParent.position;
-            transform.SetParent(OriginParent);
-            transform.GetComponent<RectTransform>().sizeDelta = transform.parent.GetComponent<RectTransform>().sizeDelta;
+            addedToInventory = false;
+            RectTransform rect = (RectTransform)transform;
+            rect.SetParent(OriginParent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = ((RectTransform)OriginParent).rect.size;
+            inventory.RemoveCard(gameObject);
         }
     }
 }

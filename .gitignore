@@ -70,3 +70,36 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Local configuration, credentials and temporary data
+.env
+.env.*
+!.env.example
+*.local.json
+*.local.json.meta
+*.pfx
+*.p12
+*.pem
+*.key
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.log
+node_modules/
+
+# .NET projects
+/Shared/bin/
+/Shared/obj/
+!/Shared/Shared.csproj
+/Server/**/obj/
+/Server/**/bin/
+!/Server/**/*.csproj
+*.token
+*.local.*
+*.cer
+*.crt
+*.bak
+*.log.*

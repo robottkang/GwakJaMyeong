@@ -1,0 +1,5 @@
+{
+    "name": "Swordcraft.Core",
+    "rootNamespace": "Swordcraft",
+    "noEngineReferences": true
+}

@@ -1,36 +1,14 @@
-using Photon.Pun.Demo.Procedural;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public abstract class SingletonMonoBehaviour<T> : MonoBehaviour where T : MonoBehaviour
 {
-    private static readonly object @lock = new();
     private static T instance;
 
-    public static T Instance
+    protected bool IsPrimary => instance == this;
+
+    protected virtual void OnDestroy()
     {
-        get
-        {
-            lock (@lock)
-            {
-                if (instance == null)
-                {
-                    instance = (T)FindObjectOfType(typeof(T));
-
-                    if (instance == null)
-                    {
-                        var singletonObject = new GameObject();
-                        instance = singletonObject.AddComponent<T>();
-                        singletonObject.name = typeof(T).ToString() + " (Singleton)";
-
-                        DontDestroyOnLoad(singletonObject);
-                    }
-                }
-
-                return instance;
-            }
-        }
+        if (instance == this) instance = null;
     }
 
     protected virtual void Awake()
@@ -40,7 +18,7 @@ public abstract class SingletonMonoBehaviour<T> : MonoBehaviour where T : MonoBe
             instance = this as T;
             DontDestroyOnLoad(gameObject);
         }
-        else
+        else if (instance != this)
         {
             Destroy(gameObject);
         }

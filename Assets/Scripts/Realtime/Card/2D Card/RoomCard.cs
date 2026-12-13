@@ -1,66 +1,59 @@
-using System.Collections;
-using System.Collections.Generic;
+using Room;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using Room;
 
 namespace Card
 {
-    public class RoomCard : DragalbeCard
+    public class RoomCard : DraggableCard, IPointerClickHandler
     {
-        [ReadOnly, SerializeField]
-        private bool canMove = false;
+        private PlayerController player;
+        private int index;
+        private Transform hand;
 
-        protected override void Awake()
+        public void Initialize(PlayerController player, int index, CardData data)
         {
-            base.Awake();
+            this.player = player;
+            this.index = index;
+            hand = transform.parent;
+            image.raycastTarget = true;
+            CardData = data;
+        }
 
-            PhaseEventBus.Subscribe(Phase.StrategyPlan, () =>
-            {
-                canMove = true;
-            });
-            PhaseEventBus.Subscribe(Phase.Duel, () => 
-            {
-                canMove = false;
-            });
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left && !eventData.dragging)
+                player.PlaceNext(index);
         }
 
         public override void OnBeginDrag(PointerEventData eventData)
         {
-            if (!canMove) return;
-
+            if (!player.CanPlan || eventData.button != PointerEventData.InputButton.Left) return;
+            eventData.eligibleForClick = false;
             base.OnBeginDrag(eventData);
-        }
-
-        public override void OnEndDrag(PointerEventData eventData)
-        {
-            if (!canMove) return;
-
-            base.OnEndDrag(eventData);
-
-            Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo, Mathf.Infinity, LayerMask.GetMask("Plan Field"));
-
-            StrategyPlan strategyPlan;
-            if (hitInfo.collider != null && (strategyPlan = hitInfo.collider.GetComponentInParent<StrategyPlan>()).PlacedPlanCardOnTop == null)
-            {
-                GameObject planCard = ObjectPool.GetObject("Card Pool");
-                planCard.GetComponent<PlanCard>().Initialize(CardData, PlayerController.Instance);
-                planCard.GetComponent<PlanCard>().CanMove = true;
-                strategyPlan.PlaceCard(planCard);
-                ObjectPool.ReturnObject("Hand Pool", gameObject);
-            }
-            else
-            {
-                ObjectPool.ReturnObject("Hand Pool", gameObject);
-                HandManager.Instance.AddCard(CardData);
-            }
         }
 
         public override void OnDrag(PointerEventData eventData)
         {
-            if (!canMove) return;
+            if (player.CanPlan && !image.raycastTarget && eventData.button == PointerEventData.InputButton.Left) base.OnDrag(eventData);
+        }
 
-            base.OnDrag(eventData);
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && hand != null && !image.raycastTarget) CancelDrag();
+        }
+
+        public void CancelDrag()
+        {
+            image.raycastTarget = true;
+            if (transform.parent != hand) transform.SetParent(hand, false);
+        }
+
+        public override void OnEndDrag(PointerEventData eventData)
+        {
+            if (!isActiveAndEnabled || image.raycastTarget || eventData.button != PointerEventData.InputButton.Left) return;
+            base.OnEndDrag(eventData);
+            if (player.Place(index, StrategyPlan.UnderPointer(eventData.position))) return;
+            transform.SetParent(hand, false);
         }
     }
 }

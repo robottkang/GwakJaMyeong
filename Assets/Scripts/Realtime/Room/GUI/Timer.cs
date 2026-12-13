@@ -1,8 +1,5 @@
-using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 
 namespace Room.UI
 {
@@ -10,44 +7,45 @@ namespace Room.UI
     {
         [SerializeField]
         private TextMeshProUGUI timeText;
-        public UnityEvent OnTimeout { private set; get; } = new();
 
-        private float duration = 60f;
-        private float startTime = 0f;
+        private float endTime;
         private bool startsTimer = false;
 
         private void Update()
         {
-            if (startsTimer)
-            {
-                timeText.text = Mathf.Ceil(startTime + duration - Time.time).ToString();
+            if (!startsTimer) return;
 
-                if (startTime + duration < Time.time)
-                {
-                    OnTimeout.Invoke();
-                    startsTimer = false;
-                    Debug.Log("Timer end");
-                }
-            }
+            float remaining = endTime - Time.realtimeSinceStartup;
+            timeText.text = Mathf.CeilToInt(Mathf.Max(0f, remaining)).ToString();
+            if (remaining <= 0f) startsTimer = false;
         }
 
         public void StartTimer(float duration)
         {
-            if (!startsTimer)
-            {
-                this.duration = duration;
-                startsTimer = true;
-                startTime = Time.time;
-            }
-            else
-            {
-                Debug.Log("Started");
-            }
+            gameObject.SetActive(true);
+            endTime = Time.realtimeSinceStartup + duration;
+            startsTimer = true;
+            timeText.text = Mathf.CeilToInt(duration).ToString();
         }
 
         public void StopTimer()
         {
             startsTimer = false;
+            timeText.text = string.Empty;
+            gameObject.SetActive(false);
+        }
+
+        public void ShowMessage(string message)
+        {
+            StopTimer();
+            gameObject.SetActive(true);
+            RectTransform panel = (RectTransform)transform;
+            panel.SetAsLastSibling();
+            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(520f, 90f);
+            timeText.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/NanumGothic SDF");
+            timeText.text = $"대전이 중단되었습니다. {message}\n나가기를 눌러 돌아가세요.";
         }
     }
 }
