@@ -36,7 +36,7 @@ namespace Strategium
 
                 for (int i = 0; i < Inventory.Content.Length; i++)
                 {
-                    Room.DeckZoneController.deckList.Add(Inventory.Content[i].GetComponent<DragalbeCard>().CardData);
+                    Room.DeckZoneController.deckList.Add(Inventory.Content[i].GetComponent<DraggableCard>().CardData);
                 }
 #if UNITY_EDITOR
                 string debugCardList = "Card list: ";

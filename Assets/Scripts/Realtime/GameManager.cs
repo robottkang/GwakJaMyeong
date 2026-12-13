@@ -46,7 +46,7 @@ public enum DuelEventCode
     RequestCardData,
     SendCardData,
     SendPosture,
-    SetCardDepolyment,
+    SetCardDeployment,
     CompleteCardAction,
     TakeDamage,
     ResolvedSlot,

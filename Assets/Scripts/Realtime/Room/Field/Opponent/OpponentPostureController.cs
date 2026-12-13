@@ -68,7 +68,7 @@ namespace Room
                     if (PhaseManager.CurrentPhase != Phase.Duel) return;
                     if (data.content == PostureType.Ochs && OpponentController.Instance.CurrentCard.CurrentDeployment == CardDeployment.Turned)
                     {
-                        PlaceOchs_acttack(OpponentController.Instance);
+                        PlaceOchsAttack(OpponentController.Instance);
                     }
                 }
             }

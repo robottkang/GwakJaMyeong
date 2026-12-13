@@ -76,7 +76,7 @@ namespace Room
 
             if (posture == PostureType.Ochs && PlayerController.Instance.CurrentCard.CurrentDeployment == CardDeployment.Turned)
             {
-                PlaceOchs_acttack(PlayerController.Instance);
+                PlaceOchsAttack(PlayerController.Instance);
             }
         }
 
@@ -138,7 +138,7 @@ namespace Room
         {
             public PostureType posture;
             public GameObject postureObject;
-            [Tooltip("The foward direction is zero degrees")]
+            [Tooltip("The forward direction is zero degrees")]
             [Range(-180f, 180f)]
             public float startAngle;
             [Range(-180f, 180f)]

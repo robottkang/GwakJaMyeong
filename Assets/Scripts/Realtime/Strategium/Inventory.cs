@@ -42,7 +42,7 @@ namespace Strategium
 
         private static void SortChildren()
         {
-            content.Sort((x, y) => (x.GetComponent<DragalbeCard>().CardData.ThisCardCode > y.GetComponent<DragalbeCard>().CardData.ThisCardCode) ? 1 : -1);
+            content.Sort((x, y) => (x.GetComponent<DraggableCard>().CardData.ThisCardCode > y.GetComponent<DraggableCard>().CardData.ThisCardCode) ? 1 : -1);
 
             // 자식 순서를 정렬된 리스트 순서로 업데이트
             for (int i = 0; i < content.Count; i++)

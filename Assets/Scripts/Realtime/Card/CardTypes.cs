@@ -9,16 +9,16 @@ namespace Card.Types
 {
     public abstract class AttackCard : ICardAction, ICardEffect
     {
-        protected Action onInvaildate = null;
+        protected Action onInvalidate = null;
 
-        public virtual void Invaildate(PlanCard targetCard)
+        public virtual void Invalidate(PlanCard targetCard)
         {
-            onInvaildate?.Invoke();
+            onInvalidate?.Invoke();
 
-            targetCard.Invaildated = true;
+            targetCard.Invalidated = true;
             if (targetCard.CurrentDeployment == CardDeployment.Turned)
             {
-                targetCard.OnwerFieldCtrl.PostureCtrl.UndoPosture();
+                targetCard.OwnerFieldCtrl.PostureCtrl.UndoPosture();
             }
         }
 
@@ -30,9 +30,9 @@ namespace Card.Types
         {
             Execute(ownerCard, targetField.CurrentCard, targetField.OpponentField, targetField);
         }
-        public void Execute(PlanCard ownerCard, PlanCard targetCard, FieldController onwerField, FieldController targetField)
+        public void Execute(PlanCard ownerCard, PlanCard targetCard, FieldController ownerField, FieldController targetField)
         {
-            if (ownerCard.Invaildated || ownerCard.Disabled) return;
+            if (ownerCard.Invalidated || ownerCard.Disabled) return;
 
             int damage = CalculateDamage(ownerCard, targetCard);
             if (damage > 0)
@@ -41,21 +41,21 @@ namespace Card.Types
                 if (DuelManager.Instance.HasGameEnded) return;
                 Disable(targetCard);
             }
-            if (onwerField.CurrentCard.CardData.FinishingPosture != Posture.PostureType.None)
-                onwerField.PostureCtrl.SelectPosture(onwerField.CurrentCard.CardData.FinishingPosture);
+            if (ownerField.CurrentCard.CardData.FinishingPosture != Posture.PostureType.None)
+                ownerField.PostureCtrl.SelectPosture(ownerField.CurrentCard.CardData.FinishingPosture);
         }
 
-        public bool IsPostureVaild(PlanCard ownerCard)
+        public bool IsPostureValid(PlanCard ownerCard)
         {
-            return ownerCard.OnwerFieldCtrl.PostureCtrl.CurrentPosture.HasFlag(ownerCard.CardData.RequiredPosture);
+            return ownerCard.OwnerFieldCtrl.PostureCtrl.CurrentPosture.HasFlag(ownerCard.CardData.RequiredPosture);
         }
 
-        public bool CheckGuardPoint(PlanCard guardCard, PlanCard oppoentCard)
+        public bool CheckGuardPoint(PlanCard guardCard, PlanCard opponentCard)
         {
             if (guardCard.CurrentDeployment == CardDeployment.Opened &&
-                oppoentCard.CurrentDeployment == CardDeployment.Opened &&
-                oppoentCard.CardData.Attack != CardData.AttackType.None &&
-                guardCard.CardData.GuardPoint.HasFlag(oppoentCard.CardData.Attack))
+                opponentCard.CurrentDeployment == CardDeployment.Opened &&
+                opponentCard.CardData.Attack != CardData.AttackType.None &&
+                guardCard.CardData.GuardPoint.HasFlag(opponentCard.CardData.Attack))
             {
                 return true;
             }
@@ -77,7 +77,7 @@ namespace Card.Types
 
         protected virtual int CalculateDamage(PlanCard attackCard, PlanCard guardCard)
         {
-            bool isOpponentPflug = guardCard.OnwerFieldCtrl.PostureCtrl.CurrentPosture == Posture.PostureType.Pflug;
+            bool isOpponentPflug = guardCard.OwnerFieldCtrl.PostureCtrl.CurrentPosture == Posture.PostureType.Pflug;
             return attackCard.CardData.Damage + attackCard.DamageBuff - attackCard.DamageDebuff - (isOpponentPflug ? 1 : 0);
         }
 
@@ -85,7 +85,7 @@ namespace Card.Types
         {
             if (CheckGuardPoint(opponent.CurrentCard, owner.CurrentCard))
             {
-                Invaildate(owner.CurrentCard);
+                Invalidate(owner.CurrentCard);
             }
         }
 
@@ -103,44 +103,44 @@ namespace Card.Types
         /// <summary>
         /// 합하는 카드가 동일 시(공격_옥스 제외) 서로 무효화
         /// </summary>
-        public virtual void SumStart(FieldController owner, FieldController opponent)
+        public virtual void ClashStart(FieldController owner, FieldController opponent)
         {
             if (owner.CurrentCard.CardData == opponent.CurrentCard.CardData &&
                 owner.CurrentCard.CurrentDeployment == CardDeployment.Opened &&
                 opponent.CurrentCard.CurrentDeployment == CardDeployment.Opened)
             {
-                Invaildate(owner.CurrentCard);
+                Invalidate(owner.CurrentCard);
             }
         }
 
-        public abstract void Sum(FieldController owner, FieldController opponent);
+        public abstract void Clash(FieldController owner, FieldController opponent);
 
-        public virtual void SumEnd(FieldController owner, FieldController opponent)
+        public virtual void ClashEnd(FieldController owner, FieldController opponent)
         {
-            onInvaildate = null;
+            onInvalidate = null;
         }
     }
 
     public abstract class ActionCard : ICardAction, ICardEffect
     {
-        protected Action onInvaildate = null;
+        protected Action onInvalidate = null;
 
-        public virtual void Invaildate(PlanCard targetCard)
+        public virtual void Invalidate(PlanCard targetCard)
         {
-            onInvaildate?.Invoke();
+            onInvalidate?.Invoke();
 
-            targetCard.Invaildated = true;
+            targetCard.Invalidated = true;
             if (targetCard.CurrentDeployment == CardDeployment.Turned)
             {
-                targetCard.OnwerFieldCtrl.PostureCtrl.UndoPosture();
+                targetCard.OwnerFieldCtrl.PostureCtrl.UndoPosture();
             }
         }
 
         public void Execute(PlanCard ownerCard, PlanCard targetCard, FieldController ownerField, FieldController targetField) { }
 
-        public bool IsPostureVaild(PlanCard ownerCard)
+        public bool IsPostureValid(PlanCard ownerCard)
         {
-            return ownerCard.OnwerFieldCtrl.PostureCtrl.CurrentPosture.HasFlag(ownerCard.CardData.RequiredPosture);
+            return ownerCard.OwnerFieldCtrl.PostureCtrl.CurrentPosture.HasFlag(ownerCard.CardData.RequiredPosture);
         }
 
         public bool CheckGuardPoint(PlanCard guardCard, PlanCard opponentCard)
@@ -167,7 +167,7 @@ namespace Card.Types
         {
             if (CheckGuardPoint(opponent.CurrentCard, owner.CurrentCard))
             {
-                Invaildate(owner.CurrentCard);
+                Invalidate(owner.CurrentCard);
             }
         }
 
@@ -182,21 +182,21 @@ namespace Card.Types
             owner.CurrentCard.Disabled = true;
         }
 
-        public virtual void SumStart(FieldController owner, FieldController opponent)
+        public virtual void ClashStart(FieldController owner, FieldController opponent)
         {
             if (owner.CurrentCard.CardData == opponent.CurrentCard.CardData &&
                owner.CurrentCard.CurrentDeployment == CardDeployment.Opened &&
                opponent.CurrentCard.CurrentDeployment == CardDeployment.Opened)
             {
-                Invaildate(owner.CurrentCard);
+                Invalidate(owner.CurrentCard);
             }
         }
 
-        public abstract void Sum(FieldController owner, FieldController opponent);
+        public abstract void Clash(FieldController owner, FieldController opponent);
 
-        public virtual void SumEnd(FieldController owner, FieldController opponent)
+        public virtual void ClashEnd(FieldController owner, FieldController opponent)
         {
-            onInvaildate = null;
+            onInvalidate = null;
         }
     }
 
@@ -205,28 +205,28 @@ namespace Card.Types
     /// </summary>
     public class Duhbacel : AttackCard
     {
-        private bool regsistedInvalidation = false;
+        private bool resistedInvalidation = false;
         public const int extraDamage = 2;
 
         public override void Open(FieldController owner, FieldController opponent)
         {
-            owner.CurrentCard.CanInvaildate = true;
-            onInvaildate = () => RegsistInvaildation(owner.CurrentCard);
+            owner.CurrentCard.CanInvalidate = true;
+            onInvalidate = () => ResistInvalidation(owner.CurrentCard);
 
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
 
-        private void RegsistInvaildation(PlanCard target)
+        private void ResistInvalidation(PlanCard target)
         {
-            if (!regsistedInvalidation)
+            if (!resistedInvalidation)
             {
                 target.DamageBuff += extraDamage;
-                regsistedInvalidation = true;
+                resistedInvalidation = true;
             }
         }
     }
@@ -254,12 +254,12 @@ namespace Card.Types
 
         }
 
-        public override void Sum(FieldController owner, FieldController opponent) { }
+        public override void Clash(FieldController owner, FieldController opponent) { }
     }
 
     public class Rangote : AttackCard
     {
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
@@ -271,31 +271,31 @@ namespace Card.Types
     /// </summary>
     public class Velpuren : AttackCard
     {
-        private bool regsistedInvalidation = false;
+        private bool resistedInvalidation = false;
 
         public override void Open(FieldController owner, FieldController opponent)
         {
-            owner.CurrentCard.CanInvaildate = false;
+            owner.CurrentCard.CanInvalidate = false;
             opponent.CurrentCard.CanTurn = false;
 
-            onInvaildate = () => RegsistInvaildation();
+            onInvalidate = () => ResistInvalidation();
 
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
 
-            if (regsistedInvalidation)
+            if (resistedInvalidation)
             {
                 owner.PostureCtrl.SelectPosture();
             }
         }
 
-        private void RegsistInvaildation()
+        private void ResistInvalidation()
         {
-            regsistedInvalidation = true;
+            resistedInvalidation = true;
         }
     }
 
@@ -311,13 +311,13 @@ namespace Card.Types
             if (opponentPlanCard.CurrentDeployment == CardDeployment.Turned ||
                 opponentPlanCard.CurrentDeployment == CardDeployment.Opened && opponentPlanCard.CardData.CardType is ActionCard)
             {
-                Invaildate(opponentPlanCard);
+                Invalidate(opponentPlanCard);
             }
 
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             var playerPostureChanger = owner.PostureCtrl;
 
@@ -342,7 +342,7 @@ namespace Card.Types
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
@@ -351,14 +351,14 @@ namespace Card.Types
         {
             if (opponentCard.CardData.Attack == CardData.AttackType.UpwardCut)
             {
-                Invaildate(opponentCard);
+                Invalidate(opponentCard);
             }
         }
     }
 
     public class Shilhau : AttackCard
     {
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
@@ -396,14 +396,14 @@ namespace Card.Types
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent) { }
+        public override void Clash(FieldController owner, FieldController opponent) { }
 
-        public override void SumEnd(FieldController owner, FieldController opponent)
+        public override void ClashEnd(FieldController owner, FieldController opponent)
         {
             reflectingCTS.Cancel();
             reflectingCTS = new();
 
-            base.SumEnd(owner, opponent);
+            base.ClashEnd(owner, opponent);
         }
     }
 
@@ -412,16 +412,16 @@ namespace Card.Types
     /// </summary>
     public class Aufschtraechen : AttackCard
     {
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
 
-        public override void SumEnd(FieldController owner, FieldController opponent)
+        public override void ClashEnd(FieldController owner, FieldController opponent)
         {
             int order = DuelManager.StrategyPlanOrder;
-            if (!owner.CurrentCard.Disabled && !owner.CurrentCard.Invaildated &&
-                !opponent.CurrentCard.Invaildated && order + 1 < owner.StrategyPlans.Length)
+            if (!owner.CurrentCard.Disabled && !owner.CurrentCard.Invalidated &&
+                !opponent.CurrentCard.Invalidated && order + 1 < owner.StrategyPlans.Length)
                 Disable(owner.GetCard(order + 1));
         }
     }
@@ -431,7 +431,7 @@ namespace Card.Types
     /// </summary>
     public class Jonhau : AttackCard
     {
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
@@ -460,14 +460,14 @@ namespace Card.Types
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             owner.PostureCtrl.ChangePosture(Posture.PostureType.VomTag);
 
             if (DuelManager.StrategyPlanOrder + 1 < owner.StrategyPlans.Length)
             {
                 PlanCard nextPlanCard = owner.GetCard(DuelManager.StrategyPlanOrder + 1);
-                nextPlanCard.CanInvaildate = true;
+                nextPlanCard.CanInvalidate = true;
                 nextPlanCard.DamageBuff += 1;
             }
         }
@@ -485,7 +485,7 @@ namespace Card.Types
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }
@@ -494,7 +494,7 @@ namespace Card.Types
         {
             if (opponent.PostureCtrl.CurrentPosture == Posture.PostureType.VomTag)
             {
-                Invaildate(opponent.CurrentCard);
+                Invalidate(opponent.CurrentCard);
             }
         }
     }
@@ -512,16 +512,16 @@ namespace Card.Types
             if (opponentPlanCard.CardData.CardType is AttackCard &&
                 opponentPlanCard.CardData.Damage + opponentPlanCard.DamageBuff - opponentPlanCard.DamageDebuff <= 2)
             {
-                Invaildate(opponentPlanCard);
+                Invalidate(opponentPlanCard);
             }
 
             base.Open(owner, opponent);
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             int order = DuelManager.StrategyPlanOrder;
-            if (opponent.CurrentCard.Invaildated && order + 1 < opponent.StrategyPlans.Length)
+            if (opponent.CurrentCard.Invalidated && order + 1 < opponent.StrategyPlans.Length)
             {
                 Disable(opponent.GetCard(order + 1));
             }
@@ -534,10 +534,10 @@ namespace Card.Types
     /// </summary>
     public class Haeng : ActionCard
     {
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             if (opponent.CurrentCard.CardData.CardType is AttackCard &&
-                opponent.CurrentCard.Invaildated)
+                opponent.CurrentCard.Invalidated)
             {
                 opponent.PostureCtrl.ChangePosture(Posture.PostureType.Alber);
 
@@ -549,17 +549,17 @@ namespace Card.Types
         }
     }
 
-    public class Ochs_Attack : AttackCard
+    public class OchsAttack : AttackCard
     {
-        public override void SumStart(FieldController owner, FieldController opponent)
+        public override void ClashStart(FieldController owner, FieldController opponent)
         {
             if (CheckGuardPoint(opponent.CurrentCard, owner.CurrentCard))
             {
-                Invaildate(owner.CurrentCard);
+                Invalidate(owner.CurrentCard);
             }
         }
 
-        public override void Sum(FieldController owner, FieldController opponent)
+        public override void Clash(FieldController owner, FieldController opponent)
         {
             Execute(owner.CurrentCard, opponent);
         }

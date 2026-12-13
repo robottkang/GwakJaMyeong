@@ -21,29 +21,29 @@ namespace Card
         [SerializeField, ReadOnly]
         private StrategyPlan currentStrategyPlan;
         private Vector3 originPosition;
-        private bool invaildated = false;
+        private bool invalidated = false;
         private bool disabled = false;
-        public Action onInvaildate = null;
+        public Action onInvalidate = null;
 
         public bool CanMove { get; set; } = false;
-        private bool CanDrag => CanMove && OnwerFieldCtrl is PlayerController &&
+        private bool CanDrag => CanMove && OwnerFieldCtrl is PlayerController &&
             !PlayerController.Instance.IsReadyPlanCard && PhaseManager.CurrentPhase == Phase.StrategyPlan;
         public int DamageBuff { get; set; } = 0;
         public int DamageDebuff { get; set; } = 0;
         /// <summary>
         /// 무효화 가능 여부
         /// </summary>
-        public bool CanInvaildate { get; set; } = true;
+        public bool CanInvalidate { get; set; } = true;
         /// <summary>
         /// 무효화 여부
         /// </summary>
-        public bool Invaildated
+        public bool Invalidated
         {
-            get => invaildated;
+            get => invalidated;
             set
             {
-                if (CanInvaildate)
-                    invaildated = value;
+                if (CanInvalidate)
+                    invalidated = value;
             }
         }
         /// <summary>
@@ -63,7 +63,7 @@ namespace Card
         /// </summary>
         public bool CanTurn { get; set; } = true;
 
-        public FieldController OnwerFieldCtrl { get; private set; }
+        public FieldController OwnerFieldCtrl { get; private set; }
         public CardDeployment CurrentDeployment
         {
             get => currentDeployment;
@@ -114,13 +114,13 @@ namespace Card
             this.cardData = cardData;
             DamageBuff = 0;
             DamageDebuff = 0;
-            CanInvaildate = true;
-            Invaildated = false;
+            CanInvalidate = true;
+            Invalidated = false;
             disabled = false;
             CanTurn = true;
             currentDeployment = CardDeployment.Placed;
             CurrentStrategyPlan = null;
-            OnwerFieldCtrl = ownerFieldCtrl;
+            OwnerFieldCtrl = ownerFieldCtrl;
             cardSprite.sprite = AssetDatabase.Instance.CardSprites[cardData.ThisCardCode];
             cardSprite.color = backgroundSprite.color = Color.white;
         }
@@ -133,9 +133,9 @@ namespace Card
         {
             CurrentDeployment = CardDeployment.Opened;
 
-            if (!Disabled && !Invaildated)
+            if (!Disabled && !Invalidated)
             {
-                cardData.Open(OnwerFieldCtrl);
+                cardData.Open(OwnerFieldCtrl);
             }
 #if UNITY_EDITOR
             else
@@ -148,42 +148,42 @@ namespace Card
         public void Turn()
         {
             CurrentDeployment = CardDeployment.Turned;
-            cardData.Turn(OnwerFieldCtrl);
+            cardData.Turn(OwnerFieldCtrl);
         }
 
         public void Disable()
         {
             CurrentDeployment = CardDeployment.Disabled;
-            cardData.Disable(OnwerFieldCtrl);
+            cardData.Disable(OwnerFieldCtrl);
         }
 
-        public UniTask SumStart()
+        public UniTask ClashStart()
         {
-            if (!Disabled && !Invaildated)
+            if (!Disabled && !Invalidated)
             {
-                cardData.SumStart(OnwerFieldCtrl);
+                cardData.ClashStart(OwnerFieldCtrl);
             }
 #if UNITY_EDITOR
             else
             {
-                Debug.Log("Sum is Denied");
+                Debug.Log("Clash is Denied");
             }
 #endif
             return UniTask.CompletedTask;
         }
 
-        public UniTask Sum()
+        public UniTask Clash()
         {
-            if (!Disabled && !Invaildated)
+            if (!Disabled && !Invalidated)
             {
-                cardData.Sum(OnwerFieldCtrl);
+                cardData.Clash(OwnerFieldCtrl);
             }
             return UniTask.CompletedTask;
         }
 
-        public UniTask SumEnd()
+        public UniTask ClashEnd()
         {
-            cardData.SumEnd(OnwerFieldCtrl);
+            cardData.ClashEnd(OwnerFieldCtrl);
             return UniTask.CompletedTask;
         }
 
@@ -261,8 +261,8 @@ namespace Card
     {
         Open,
         Turn,
-        SumStart,
-        Sum,
-        SumEnd,
+        ClashStart,
+        Clash,
+        ClashEnd,
     }
 }

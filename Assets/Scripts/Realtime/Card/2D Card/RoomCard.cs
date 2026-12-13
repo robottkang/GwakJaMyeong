@@ -6,7 +6,7 @@ using Room;
 
 namespace Card
 {
-    public class RoomCard : DragalbeCard
+    public class RoomCard : DraggableCard
     {
         [ReadOnly, SerializeField]
         private bool canMove = false;

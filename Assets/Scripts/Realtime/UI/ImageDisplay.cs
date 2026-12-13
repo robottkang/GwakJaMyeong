@@ -11,7 +11,8 @@ namespace UI
         [SerializeField]
         private Image guideImage = null;
         [SerializeField]
-        private Image hightlighter = null;
+        [UnityEngine.Serialization.FormerlySerializedAs("hightlighter")]
+        private Image highlighter = null;
         [SerializeField]
         private Sprite postureGuideSprite = null;
 

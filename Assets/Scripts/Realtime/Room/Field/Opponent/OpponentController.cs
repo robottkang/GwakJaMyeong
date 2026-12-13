@@ -110,7 +110,7 @@ namespace Room
                 if (PhaseManager.CurrentPhase == Phase.StrategyPlan) PlacePendingPlanCards();
             }
 
-            if (photonEvent.IsEventCodeEqual(DuelEventCode.SetCardDepolyment))
+            if (photonEvent.IsEventCodeEqual(DuelEventCode.SetCardDeployment))
             {
                 var data = photonEvent.ConvertEventData<CardDeployment>();
 

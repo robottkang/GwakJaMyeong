@@ -40,8 +40,8 @@ public class DuelRulesTests
         attack.Open();
         response.Open();
 
-        attack.Sum().GetAwaiter().GetResult();
-        response.Sum().GetAwaiter().GetResult();
+        attack.Clash().GetAwaiter().GetResult();
+        response.Clash().GetAwaiter().GetResult();
 
         Assert.AreEqual(10 - attack.CardData.Damage, OpponentController.Instance.Hp);
         Assert.AreEqual(10, PlayerController.Instance.Hp);
@@ -61,9 +61,9 @@ public class DuelRulesTests
         attack.Open();
         response.Open();
 
-        Assert.AreEqual(invalidated, attack.Invaildated);
-        Assert.IsFalse(response.Invaildated);
-        response.Sum().GetAwaiter().GetResult();
+        Assert.AreEqual(invalidated, attack.Invalidated);
+        Assert.IsFalse(response.Invalidated);
+        response.Clash().GetAwaiter().GetResult();
     }
 
     private class LobbyRoom : Photon.Realtime.RoomInfo

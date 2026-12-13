@@ -5,7 +5,7 @@ using Card;
 
 namespace Strategium
 {
-    public class CardGenerater : MonoBehaviour
+    public class CardGenerator : MonoBehaviour
     {
         [SerializeField]
         private CardData cardData;

@@ -28,7 +28,7 @@ namespace Card
             { CardCode.Shulschel, new Shulschel() },
             { CardCode.Velpuren, new Velpuren() },
             { CardCode.Zverkhau, new Zverkhau() },
-            { CardCode.Ochs_Attack, new Ochs_Attack() }
+            { CardCode.OchsAttack, new OchsAttack() }
         };
         [SerializeField]
         protected CardCode cardCode;
@@ -74,9 +74,9 @@ namespace Card
         public void Open(FieldController target) => cardTypes[cardCode].Open(target, target.OpponentField);
         public void Turn(FieldController target) => cardTypes[cardCode].Turn(target);
         public void Disable(FieldController target) => cardTypes[cardCode].Disable(target);
-        public void SumStart(FieldController target) => cardTypes[cardCode].SumStart(target, target.OpponentField);
-        public void Sum(FieldController target) => cardTypes[cardCode].Sum(target, target.OpponentField);
-        public void SumEnd(FieldController target) => cardTypes[cardCode].SumEnd(target, target.OpponentField);
+        public void ClashStart(FieldController target) => cardTypes[cardCode].ClashStart(target, target.OpponentField);
+        public void Clash(FieldController target) => cardTypes[cardCode].Clash(target, target.OpponentField);
+        public void ClashEnd(FieldController target) => cardTypes[cardCode].ClashEnd(target, target.OpponentField);
 
         [Flags, Serializable]
         public enum AttackType
@@ -117,7 +117,7 @@ namespace Card
             Zverkhau,
             Krumphau,
             Haeng,
-            Ochs_Attack,
+            OchsAttack,
         }
     }
 
@@ -125,9 +125,9 @@ namespace Card
     {
         /// <summary>
         /// targetCard가 무효화 불가가 아니라면, 그 카드를 무효화 시키고,<br/>
-        /// 카드이 꺾인 상태이라면 targetCard의 자세 변환을 취소시킨다.
+        /// 카드가 꺾인 상태라면 targetCard의 자세 변환을 취소시킨다.
         /// </summary>
-        public void Invaildate(PlanCard targetCard);
+        public void Invalidate(PlanCard targetCard);
         /// <summary>
         /// targetCard를 비활성화 시킨다.
         /// </summary>
@@ -136,7 +136,7 @@ namespace Card
         /// <summary>
         /// targetCard의 발동 자세가 유효한지 확인한다.
         /// </summary>
-        public bool IsPostureVaild(PlanCard targetCard);
+        public bool IsPostureValid(PlanCard targetCard);
         /// <summary>
         /// 상대 카드의 가드 포인트에 해당하는 유형의 카드와 합하고 있을 경우, opponentCard를 무효화 시킵니다.
         /// </summary>
@@ -145,11 +145,11 @@ namespace Card
 
     public interface ICardAction
     {
-        public void Open(FieldController owner, FieldController opponet);
+        public void Open(FieldController owner, FieldController opponent);
         public void Turn(FieldController owner);
         public void Disable(FieldController owner);
-        public void SumStart(FieldController owner, FieldController opponet);
-        public void Sum(FieldController owner, FieldController opponet);
-        public void SumEnd(FieldController owner, FieldController opponet);
+        public void ClashStart(FieldController owner, FieldController opponent);
+        public void Clash(FieldController owner, FieldController opponent);
+        public void ClashEnd(FieldController owner, FieldController opponent);
     }
 }

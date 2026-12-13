@@ -63,7 +63,7 @@ namespace Strategium
         });
 
         /// <summary>
-        /// if name incluedes special characters, return false
+        /// if name includes special characters, return false
         /// </summary>
         /// <returns></returns>
         public bool CheckSpecialCharacters(string input)

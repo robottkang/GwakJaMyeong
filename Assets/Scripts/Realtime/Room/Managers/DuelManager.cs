@@ -40,7 +40,7 @@ namespace Room
             }
         }
 
-        private System.Threading.CancellationTokenSource ctsOnDestory = new();
+        private System.Threading.CancellationTokenSource ctsOnDestroy = new();
 
         private void Awake()
         {
@@ -63,8 +63,8 @@ namespace Room
         private void OnDestroy()
         {
             PhotonNetwork.RemoveCallbackTarget(this);
-            ctsOnDestory.Cancel();
-            ctsOnDestory.Dispose();
+            ctsOnDestroy.Cancel();
+            ctsOnDestroy.Dispose();
         }
 
         public static void ResetStrategyPlans()
@@ -107,18 +107,18 @@ namespace Room
                 ActionToken = PlayerController.Instance.SelfUserType;
                 PlayerController.Instance.PlanCardController.SelectDeployment(PlayerController.Instance.CurrentCard);
                 await UniTask.WaitUntil(() => !PlayerController.Instance.PlanCardController.IsSelecting &&
-                    !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
+                    !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestroy.Token);
                 CompleteCardAction();
 
                 if (playerFirst) await WaitForOpponent();
                 ActionToken = firstUser;
 
                 if (playerFirst)
-                    await CalcaulateCard(PlayerController.Instance.CurrentCard, OpponentController.Instance.CurrentCard);
+                    await CalculateCard(PlayerController.Instance.CurrentCard, OpponentController.Instance.CurrentCard);
                 else
-                    await CalcaulateCard(OpponentController.Instance.CurrentCard, PlayerController.Instance.CurrentCard);
+                    await CalculateCard(OpponentController.Instance.CurrentCard, PlayerController.Instance.CurrentCard);
 
-                ctsOnDestory.Token.ThrowIfCancellationRequested();
+                ctsOnDestroy.Token.ThrowIfCancellationRequested();
                 StrategyPlanOrder++;
                 hasOpponentCardActionCompleted = false;
                 if (PhotonNetwork.InRoom)
@@ -126,7 +126,7 @@ namespace Room
                     resolvedSlot++;
                     new RaiseEventData<int>(OpponentController.Instance.SelfUserType, resolvedSlot)
                         .RaiseDuelEvent(DuelEventCode.ResolvedSlot);
-                    await UniTask.WaitUntil(() => opponentResolvedSlot >= resolvedSlot, cancellationToken: ctsOnDestory.Token);
+                    await UniTask.WaitUntil(() => opponentResolvedSlot >= resolvedSlot, cancellationToken: ctsOnDestroy.Token);
                 }
             }
 
@@ -139,29 +139,29 @@ namespace Room
         {
             ActionToken = OpponentController.Instance.SelfUserType;
             await UniTask.WaitUntil(() => hasOpponentCardActionCompleted &&
-                !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
+                !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestroy.Token);
         }
 
-        private async UniTask CalcaulateCard(PlanCard attacker, PlanCard defender)
+        private async UniTask CalculateCard(PlanCard attacker, PlanCard defender)
         {
-            Debug.Log($"{attacker.OnwerFieldCtrl}: {attacker.CardData.ThisCardCode}\n{defender.OnwerFieldCtrl}: {defender.CardData.ThisCardCode}");
+            Debug.Log($"{attacker.OwnerFieldCtrl}: {attacker.CardData.ThisCardCode}\n{defender.OwnerFieldCtrl}: {defender.CardData.ThisCardCode}");
 
             System.Func<UniTask>[] cardActionOrder = new System.Func<UniTask>[]
             {
-                attacker.SumStart,
-                defender.SumStart,
-                attacker.Sum,
-                defender.Sum,
-                attacker.SumEnd,
-                defender.SumEnd
+                attacker.ClashStart,
+                defender.ClashStart,
+                attacker.Clash,
+                defender.Clash,
+                attacker.ClashEnd,
+                defender.ClashEnd
             };
 
             foreach (var action in cardActionOrder)
             {
-                ctsOnDestory.Token.ThrowIfCancellationRequested();
+                ctsOnDestroy.Token.ThrowIfCancellationRequested();
                 await action();
-                ctsOnDestory.Token.ThrowIfCancellationRequested();
-                await UniTask.WaitUntil(() => !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestory.Token);
+                ctsOnDestroy.Token.ThrowIfCancellationRequested();
+                await UniTask.WaitUntil(() => !FieldController.IsChangingAnyPosture, cancellationToken: ctsOnDestroy.Token);
             }
         }
 
@@ -180,7 +180,7 @@ namespace Room
             HasGameEnded = true;
             IsInDuel = false;
             uiTimer.StopTimer();
-            ctsOnDestory.Cancel();
+            ctsOnDestroy.Cancel();
             PhaseManager.CurrentPhase = Phase.GameOver;
 
             if (loser is PlayerController)

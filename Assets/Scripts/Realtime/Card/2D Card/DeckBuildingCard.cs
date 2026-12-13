@@ -6,7 +6,7 @@ using Strategium;
 
 namespace Card
 {
-    public class DeckBuildingCard : DragalbeCard, IPointerDownHandler, IPointerClickHandler
+    public class DeckBuildingCard : DraggableCard, IPointerDownHandler, IPointerClickHandler
     {
         public bool addedToInventory = false;
         private float timeToStartButtonDown = 0f;

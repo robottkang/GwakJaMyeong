@@ -16,18 +16,18 @@ namespace UI
         private TextMeshProUGUI cardText;
         private CardData displayCardData = null;
 
-        public bool TrySetDisplayData(GameObject dataGameObejct)
+        public bool TrySetDisplayData(GameObject dataGameObject)
         {
             CardData cardData = null;
 
-            if (dataGameObejct.TryGetComponent(out PlanCard planCard) &&
-                (planCard.CurrentDeployment == CardDeployment.Opened || planCard.OnwerFieldCtrl is Room.PlayerController))
+            if (dataGameObject.TryGetComponent(out PlanCard planCard) &&
+                (planCard.CurrentDeployment == CardDeployment.Opened || planCard.OwnerFieldCtrl is Room.PlayerController))
             {
                 cardData = planCard.CardData;
             }
-            if (dataGameObejct.TryGetComponent(out DragalbeCard dragableCard))
+            if (dataGameObject.TryGetComponent(out DraggableCard draggableCard))
             {
-                cardData = dragableCard.CardData;
+                cardData = draggableCard.CardData;
             }
 
             if (cardData != null)

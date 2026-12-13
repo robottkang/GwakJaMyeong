@@ -13,7 +13,8 @@ namespace Room
         [SerializeField]
         protected PostureCard postureCard;
         [SerializeField]
-        protected Card.CardData ochs_attack;
+        [UnityEngine.Serialization.FormerlySerializedAs("ochs_attack")]
+        protected Card.CardData ochsAttack;
         protected PostureType prevPosture = PostureType.None;
         [SerializeField, ReadOnly()]
         protected bool isPostureChanging = false;
@@ -28,10 +29,10 @@ namespace Room
 
         public abstract void UndoPosture();
 
-        protected void PlaceOchs_acttack(FieldController targetField)
+        protected void PlaceOchsAttack(FieldController targetField)
         {
             PlanCard ochsCard = ObjectPool.GetObject("Card Pool").GetComponent<PlanCard>();
-            ochsCard.Initialize(ochs_attack, targetField);
+            ochsCard.Initialize(ochsAttack, targetField);
             targetField.PlaceCard(ochsCard.gameObject);
             ochsCard.CurrentDeployment = CardDeployment.Turned;
 

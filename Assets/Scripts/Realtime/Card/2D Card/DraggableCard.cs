@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 
 namespace Card
 {
-    public class DragalbeCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public class DraggableCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [SerializeField]
         private CardData cardData;
@@ -23,7 +23,7 @@ namespace Card
             {
                 cardData = value;
                 if (value != null) image.sprite = cardData.CardSprite;
-                else Debug.LogWarning("null is invaild for cardInfo");
+                else Debug.LogWarning("null is invalid for cardInfo");
             }
         }
         protected Vector3 PrevPosition => prevPosition;

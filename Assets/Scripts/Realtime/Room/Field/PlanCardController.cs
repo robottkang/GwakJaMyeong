@@ -83,8 +83,8 @@ namespace Room
 
         private void SendDeployment(CardDeployment deployment)
         {
-            new RaiseEventData<CardDeployment>(PlayerController.Instance.SelfUserType, deployment).RaiseDuelEvent(DuelEventCode.SetCardDepolyment);
-            //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetCardDepolyment,
+            new RaiseEventData<CardDeployment>(PlayerController.Instance.SelfUserType, deployment).RaiseDuelEvent(DuelEventCode.SetCardDeployment);
+            //PhotonNetwork.RaiseEvent((byte)DuelEventCode.SetCardDeployment,
             //    JsonUtility.ToJson(new RaiseEventData(UserType.Player, (int)deployment)),
             //    RaiseEventOptions.Default,
             //    SendOptions.SendReliable);
