@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: "\uB791\uC624\uD2B8"
   m_EditorClassIdentifier: 
   cardCode: 2
-  cardSprite: {fileID: -317222441, guid: 728be3ecfffd92e4bb27a36170499fab, type: 3}
+  cardSprite: {fileID: -317222441, guid: 7838f843914734249035ccd541c24920, type: 3}
   attack: 4
   guardPoint: 0
   damage: 2

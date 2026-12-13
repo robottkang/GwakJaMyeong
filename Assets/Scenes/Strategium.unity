@@ -10297,7 +10297,7 @@ GameObject:
   - component: {fileID: 1478403613}
   - component: {fileID: 1478403612}
   m_Layer: 0
-  m_Name: ConnectToServer
+  m_Name: ServerConnector
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
