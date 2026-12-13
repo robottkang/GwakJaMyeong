@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 
@@ -13,9 +11,21 @@ namespace Room.UI
         [SerializeField]
         private TextMeshProUGUI hp;
 
+        private string side;
+        private int previousHp = -1;
+
+        private void Awake()
+        {
+            side = fieldController is PlayerController ? "나" : "상대";
+            hp.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/NanumGothic SDF");
+            hp.fontSize = 23;
+        }
+
         private void Update()
         {
-            hp.text = fieldController.Hp.ToString();
+            if (previousHp == fieldController.Hp) return;
+            previousHp = fieldController.Hp;
+            hp.text = $"{side}  {previousHp}";
         }
     }
 }

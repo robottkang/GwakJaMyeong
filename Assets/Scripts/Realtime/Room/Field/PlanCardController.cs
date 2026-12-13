@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace Room
 {
@@ -7,32 +6,44 @@ namespace Room
     {
         [SerializeField]
         private GameObject opening, turning, disabling;
-        private int selectionFrame;
+        private RectTransform openButton, turnButton;
+        private Camera boardCamera;
         public event System.Action<string> Selected;
 
         private void Awake() => Hide();
 
+        public void Bind(UI.DuelDisplay display)
+        {
+            boardCamera = Camera.main;
+            opening.GetComponent<SpriteRenderer>().enabled = false;
+            turning.GetComponent<SpriteRenderer>().enabled = false;
+            openButton = display.DeploymentButton("공개", () => Choose(true), new Color32(22, 93, 91, 255));
+            turnButton = display.DeploymentButton("꺾기", () => Choose(false), new Color32(119, 69, 37, 255));
+            Hide();
+        }
+
         public void SelectDeployment(StrategyPlan plan, bool canOpen, bool canTurn)
         {
-            selectionFrame = Time.frameCount;
             transform.position = plan.transform.position;
             opening.SetActive(canOpen);
             turning.SetActive(canTurn);
+            openButton.gameObject.SetActive(canOpen);
+            turnButton.gameObject.SetActive(canTurn);
+            PositionButtons();
         }
 
-        private void Update()
+        private void LateUpdate()
         {
-            if ((!opening.activeSelf && !turning.activeSelf) || selectionFrame == Time.frameCount ||
-                !Input.GetMouseButtonUp(0) || EventSystem.current?.IsPointerOverGameObject() == true) return;
+            if (opening.activeSelf || turning.activeSelf) PositionButtons();
+        }
 
-            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-            Plane board = new(Vector3.up, transform.position);
-            if (!board.Raycast(ray, out float distance)) return;
-            Vector3 point = ray.GetPoint(distance);
-            if (opening.activeSelf && Vector3.Distance(point, opening.transform.position) <= 1f)
-                Choose(true);
-            else if (turning.activeSelf && Vector3.Distance(point, turning.transform.position) <= 1f)
-                Choose(false);
+        private void PositionButtons()
+        {
+            // 넓은 화면에서는 손패와 겹치지 않도록 보드의 높이에 맞춘다.
+            float scale = Mathf.Min(1f, 1600f * Screen.height / (900f * Mathf.Max(1, Screen.width)));
+            openButton.localScale = turnButton.localScale = Vector3.one * scale;
+            openButton.position = (Vector2)boardCamera.WorldToScreenPoint(opening.transform.position);
+            turnButton.position = (Vector2)boardCamera.WorldToScreenPoint(turning.transform.position);
         }
 
         public void Choose(bool open)
@@ -46,6 +57,8 @@ namespace Room
             opening.SetActive(false);
             disabling.SetActive(false);
             turning.SetActive(false);
+            if (openButton != null) openButton.gameObject.SetActive(false);
+            if (turnButton != null) turnButton.gameObject.SetActive(false);
         }
     }
 }

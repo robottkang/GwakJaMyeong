@@ -19,8 +19,9 @@ namespace Room
         public bool CanPlan { get; private set; }
         public event Action<DuelCommand> Selected;
 
-        public void Bind()
+        public void Bind(UI.DuelDisplay display)
         {
+            planCardController.Bind(display);
             PostureCtrl.Selected += posture => Selected?.Invoke(new DuelCommand { type = "Posture", posture = (int)posture });
             planCardController.Selected += type => Selected?.Invoke(new DuelCommand { type = type });
         }
@@ -47,6 +48,13 @@ namespace Room
                 planCardController.SelectDeployment(StrategyPlans[state.slot], state.canOpen, state.canTurn);
             else
                 planCardController.Hide();
+        }
+
+        public void PlaceNext(int index)
+        {
+            if (!CanPlan) return;
+            int slot = Array.IndexOf(draft, -1);
+            if (slot >= 0) Place(index, StrategyPlans[slot]);
         }
 
         public bool Place(int index, StrategyPlan destination)

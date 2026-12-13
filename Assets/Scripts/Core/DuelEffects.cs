@@ -71,8 +71,12 @@ namespace Swordcraft
             {
                 case "Velpuren":
                 case "Dupliaren":
-                    field.other.plans[slot].cannotTurn = true;
-                    Log($"{field.other.seat}P 이번 합 꺾기 금지");
+                    Plan target = field.other.plans[slot];
+                    if (target.deployment == 0 && !target.disabled && !target.cannotTurn)
+                    {
+                        target.cannotTurn = true;
+                        Log($"{field.other.seat}P 이번 합 꺾기 금지");
+                    }
                     if (plan.card.code != "Dupliaren" || slot == 0) break;
 
                     CardDefinition previous = field.plans[slot - 1].original;

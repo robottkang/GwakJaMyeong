@@ -52,6 +52,7 @@ static class Program
 
             await TestAuth(host);
             await TestSessions(host);
+            await TestSessionRenewal(host);
             await TestWireLimits(host);
             await TestPausedTimeout(host);
             await TestConcurrentRooms(host);
@@ -271,6 +272,69 @@ static class Program
         await reconnect.Read("Left");
         Check((await one.Read("End")).state.winner == 0);
         Pass("pause, reconnect snapshot, explicit leave cancels match");
+
+        await reconnect.Send(new() { type = "Create", room = "대전" });
+        var replacement = await reconnect.Read("Room");
+        Check(replacement.players == 1 && replacement.matchId != start.matchId);
+        await one.Send(new() { type = "Leave" });
+        await one.Read("Left");
+        Check((await one.Read("Rooms")).rooms.Any(r => r.name == "대전" && r.players == 1));
+        await one.Send(new() { type = "Join", room = "대전" });
+        Check((await reconnect.Read("Room")).players == 2);
+        Pass("abandoned room name is reusable while the other seat is viewing the result");
+    }
+
+    static async Task TestSessionRenewal(string host)
+    {
+        string first = NewKey(), second = NewKey();
+        using var authA = await Login(host, first);
+        using var authB = await Login(host, second);
+        clock.Advance(1786);
+        using var a = await Peer.Session(host, authA);
+        using var b = await Peer.Session(host, authB);
+        await a.Read("Rooms");
+        await b.Read("Rooms");
+        var before = await Start(a, b, "세션갱신");
+        clock.Advance(14);
+        await Task.WhenAll(a.Send(new() { type = "Ping" }), b.Send(new() { type = "Ping" }));
+
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        async Task WaitForClose(Peer peer)
+        {
+            byte[] buffer = new byte[65536];
+            while (true)
+            {
+                var frame = await peer.socket.ReceiveAsync(buffer, timeout.Token);
+                if (frame.MessageType != WebSocketMessageType.Close) continue;
+                Check(frame.CloseStatus == WebSocketCloseStatus.EndpointUnavailable);
+                return;
+            }
+        }
+        await Task.WhenAll(WaitForClose(a), WaitForClose(b));
+
+        // 이전 소켓의 종료 응답보다 새 로그인이 먼저 도착해도 새 연결은 유지돼야 한다.
+        clock.Advance(2);
+        using var nextA = await Peer.Connect(host, first);
+        var paused = await nextA.Read("State");
+        Check(paused.disconnected && paused.seconds == 58);
+        using var nextB = await Peer.Connect(host, second);
+        var viewA = await nextA.Read("State");
+        var viewB = await nextB.Read("State");
+        Check(!viewA.disconnected && !viewB.disconnected && viewA.seconds == 46 && viewB.seconds == 46);
+        Check(viewA.matchId == before[0].matchId && viewB.matchId == before[1].matchId);
+        Check(viewA.state.hand.SequenceEqual(before[0].state.hand) && viewB.state.hand.SequenceEqual(before[1].state.hand));
+        await Task.WhenAll(a.socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token),
+            b.socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token));
+        var actor = viewA.state.requestId != 0 ? nextA : nextB;
+        var state = actor == nextA ? viewA.state : viewB.state;
+        await actor.Send(new()
+        {
+            type = "Play", matchId = viewA.matchId,
+            command = new() { type = "Posture", posture = 1, requestId = state.requestId }
+        });
+        Check((await nextA.Read("State")).state.revision > state.revision);
+        Check((await nextB.Read("State")).state.revision > state.revision);
+        Pass("both expired sessions close gracefully and renew before delayed close acknowledgements");
     }
 
     static async Task TestWireLimits(string host)
@@ -338,9 +402,29 @@ static class Program
                 await player.Read("Pong");
             }
         }
-        Check((await c.Read("End")).state.winner == 0);
-        Check((await d.Read("End")).state.winner == 0);
+        var end = await c.Read("End");
+        Check(end.state.winner == 0 && (await d.Read("End")).state.winner == 0);
         Pass("authoritative time limit cancels an idle match");
+
+        await d.Send(new() { type = "Leave" });
+        await d.Read("Left");
+        await c.Send(new() { type = "Ping" });
+        await c.Read("Pong");
+        await d.Send(new() { type = "Create", room = "B" });
+        var fresh = await d.Read("Room");
+        Check(fresh.matchId != end.matchId);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        await c.socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token);
+        using var oldSeat = await Peer.Connect(host, c.Key);
+        var restored = await oldSeat.Read("End");
+        Check(restored.matchId == end.matchId && restored.message == end.message && restored.seat == end.seat);
+        await oldSeat.Send(new() { type = "Leave" });
+        await oldSeat.Read("Left");
+        var list = await oldSeat.Read("Rooms");
+        Check(list.rooms.Any(r => r.name == "B" && r.players == 1));
+        await oldSeat.Send(new() { type = "Join", room = "B" });
+        Check((await d.Read("Room")).players == 2);
+        Pass("timeout sends one End, preserves the old result and isolates the replacement room");
     }
 
     static async Task TestBattle(string host, string path)
@@ -377,6 +461,28 @@ static class Program
         query.Parameters.AddWithValue("$id", views[0].matchId);
         Check((long)query.ExecuteScalar()! == views[0].state.winner);
         Pass("two clients through victory, private hands, public results and SQLite record");
+
+        using var next = await Peer.JoinLobby(host);
+        await next.Send(new() { type = "Create", room = "모의대전" });
+        Check((await next.Read("Room")).matchId != views[0].matchId);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        await a.socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token);
+        using var restored = await Peer.Connect(host, a.Key);
+        var final = await restored.Read("End");
+        Check(final.matchId == views[0].matchId && final.state.winner == views[0].state.winner);
+        await b.Send(new() { type = "Ping" });
+        await b.Read("Pong");
+        await restored.socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "", timeout.Token);
+        for (int i = 0; i < 3; i++)
+        {
+            clock.Advance(20);
+            await next.Send(new() { type = "Ping" });
+            await next.Read("Pong");
+        }
+        using var forgotten = await Peer.JoinLobby(host, a.Key);
+        await forgotten.Send(new() { type = "Join", room = "모의대전" });
+        Check((await next.Read("Room")).players == 2);
+        Pass("victory releases the name immediately and reconnecting after result retention returns to lobby");
     }
 
     static async Task TestShutdown(WebApplication app, string host)

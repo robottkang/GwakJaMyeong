@@ -18,7 +18,7 @@
       "damage": 0,
       "requiredPosture": -1,
       "finishingPosture": 0,
-      "cardText": "상대는 구상카드를 꺾을 수 없다. 자신의 이전 구상카드를 복사하고 공개한다. /-"
+      "cardText": "상대는 이번 합에 카드를 꺾을 수 없다. 직전 구상 카드의 원본을 복사한다. 듀플리에렌과 현재 자세로 공개할 수 없는 카드는 복사할 수 없다."
     },
     {
       "code": "Rangote",
@@ -38,7 +38,7 @@
       "damage": 1,
       "requiredPosture": 1,
       "finishingPosture": 8,
-      "cardText": "\r상대는 구상카드를 꺾을 수 없다. 이 카드는 무효화되었을 때, 무효화되는 대신 대미지 계산 이후 자세변환을 수행한다."
+      "cardText": "상대는 이번 합에 카드를 꺾을 수 없다. 이 카드는 무효화되는 대신 피해 계산 후 자세를 선택한다."
     },
     {
       "code": "Boudun",
@@ -48,7 +48,7 @@
       "damage": 0,
       "requiredPosture": -1,
       "finishingPosture": 0,
-      "cardText": "이 카드가 꺾인 카드 또는 행동카드와 합하고 있을 경우 그 카드를 무효화한다. /<br>자세변환을 수행하고 상대방도 자세로 변환로 이행시킨다."
+      "cardText": "상대가 꺾은 카드 또는 행동 카드를 무효화한다. /<br>자세를 선택한다. 상대도 같은 자세로 바꾼다."
     },
     {
       "code": "Shaitelhau",
@@ -78,7 +78,7 @@
       "damage": 0,
       "requiredPosture": -1,
       "finishingPosture": 0,
-      "cardText": "플루크로 변환한다. 이번 합 동안 피해를 받을 시 상대에게 1의 피해를 준다. 다음 구상 카드의 <sprite=2>)피해가 2 증가한다. / -"
+      "cardText": "플루크로 자세를 바꾼다. 이번 합에 피해를 받으면 상대에게 피해 1을 준다. 다음 구상 카드의 찌르기 피해가 2 증가한다."
     },
     {
       "code": "Aufschtraechen",
@@ -148,7 +148,7 @@
       "damage": 2,
       "requiredPosture": -1,
       "finishingPosture": 0,
-      "cardText": ""
+      "cardText": "옥스 자세로 꺾으면 공격 옥스로 전개한다. 상대에게 피해 2를 준다."
     }
   ]
 }

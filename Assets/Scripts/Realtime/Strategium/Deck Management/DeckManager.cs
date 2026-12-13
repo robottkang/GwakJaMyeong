@@ -18,9 +18,7 @@ namespace Strategium
         private int page;
         private bool busy;
         private Action confirmed;
-        private int escapeFrame = -1;
-
-        public bool IsUsingEscape => board != null && (board.activeSelf || dialog.activeSelf || escapeFrame == Time.frameCount);
+        public bool IsUsingEscape => board != null && (board.activeSelf || dialog.activeSelf);
 
         public void Initialize(Inventory target, ServerConnector connector)
         {
@@ -41,14 +39,13 @@ namespace Strategium
                 connector.Connection.StatusChanged -= ShowConnectionStatus;
         }
 
-        private void Update()
+        public bool TryCloseOverlay()
         {
-            if (!IsUsingEscape || busy || !Input.GetKeyDown(KeyCode.Escape)) return;
-
-            // GameManager가 같은 프레임에 종료 입력으로 처리하지 않도록 한다.
-            escapeFrame = Time.frameCount;
+            if (!IsUsingEscape) return false;
+            if (busy) return true;
             if (confirmed != null) Cancel();
             else SetActiveBoard(false);
+            return true;
         }
 
         public void SetActiveBoard(bool value)

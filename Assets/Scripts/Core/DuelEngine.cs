@@ -158,13 +158,7 @@ namespace Swordcraft
                     if (command.type != "Posture" || !Single(command.posture) ||
                         (command.posture & request.postures) == 0) return false;
 
-                    field.request = null;
-                    ChangePosture(field, command.posture);
-                    if (request.reason == "Turn" && command.posture == Ochs)
-                    {
-                        field.plans[slot].card = catalog["OchsAttack"];
-                        Log($"{seat}P 공격 옥스");
-                    }
+                    ApplyPosture(field, command.posture);
                     break;
 
                 case "Plan":
@@ -312,6 +306,17 @@ namespace Swordcraft
             }
 
             field.request = new Request { type = "Posture", id = ++requestId, postures = mask, reason = reason };
+        }
+
+        private void ApplyPosture(Field field, int posture)
+        {
+            bool attack = field.request.reason == "Turn" && posture == Ochs;
+            field.request = null;
+            ChangePosture(field, posture);
+            if (!attack) return;
+
+            field.plans[slot].card = catalog["OchsAttack"];
+            Log($"{field.seat}P 공격 옥스");
         }
 
         private void ChangePosture(Field field, int posture)

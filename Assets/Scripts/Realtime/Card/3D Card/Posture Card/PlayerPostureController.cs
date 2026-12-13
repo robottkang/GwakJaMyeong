@@ -16,23 +16,24 @@ namespace Room
             UpdatePostureInfos();
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             if (!IsPostureChanging || selectionFrame == Time.frameCount || !Input.GetMouseButtonUp(0)) return;
             if (UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() == true) return;
-            if (!Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition), out RaycastHit hitInfo,
-                Mathf.Infinity, LayerMask.GetMask("Board"))) return;
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            Plane board = new(Vector3.up, transform.position);
+            if (!board.Raycast(ray, out float distance)) return;
 
-            Vector3 direction = hitInfo.point - transform.position;
-            if (direction.magnitude > 1f)
-                ChangePosture(Vector3.SignedAngle(Vector3.forward, direction, Vector3.up));
+            Vector3 point = ray.GetPoint(distance);
+            ChangePosture(point, Vector3.SignedAngle(Vector3.forward, point - transform.position, Vector3.up));
         }
 
-        private void ChangePosture(float angle)
+        private void ChangePosture(Vector3 point, float angle)
         {
             foreach (var postureInfo in postureInfos)
             {
-                if (!CanChoose(postureInfo.posture)) continue;
+                if (!CanChoose(postureInfo.posture) ||
+                    Vector3.Distance(point, postureInfo.postureObject.transform.position) > 0.95f) continue;
                 if ((postureInfo.startAngle < postureInfo.endAngle && postureInfo.startAngle <= angle && angle <= postureInfo.endAngle) ||
                     (postureInfo.startAngle > postureInfo.endAngle && (postureInfo.startAngle <= angle || angle <= postureInfo.endAngle)))
                 {

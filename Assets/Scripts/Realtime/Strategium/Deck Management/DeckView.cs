@@ -148,7 +148,7 @@ namespace Strategium
 
             Button manage = GameObject.Find("Deck Management Button").GetComponent<Button>();
             Button lobby = GameObject.Find("Enter Button").GetComponent<Button>();
-            // 카드 상세 보기 위에 덱 도구와 확인 창을 표시한다.
+            // 덱 도구와 확인 창을 카드 목록 위에 표시한다.
             manage.GetComponentInParent<Canvas>().sortingOrder = 11;
             GetComponent<Canvas>().sortingOrder = 12;
             RectTransform bar = Stage(manage.transform.parent);

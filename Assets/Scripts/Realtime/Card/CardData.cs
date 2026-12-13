@@ -27,6 +27,7 @@ namespace Card
         private string cardText;
 
         public CardCode ThisCardCode => cardCode;
+        public string DisplayName => cardCode == CardCode.OchsAttack ? "공격 옥스" : name;
         public bool IsAttack => attack != AttackType.None || cardCode == CardCode.OchsAttack;
         public Sprite CardSprite => cardSprite;
         public int Damage => damage;

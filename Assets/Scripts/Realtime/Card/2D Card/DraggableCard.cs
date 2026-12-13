@@ -46,13 +46,13 @@ namespace Card
             transform.SetParent(GetComponentInParent<Canvas>().transform);
 
             prevPosition = transform.position;
-            offset = transform.position - Input.mousePosition;
+            offset = transform.position - (Vector3)eventData.pressPosition;
             offset.z = 0f;
         }
 
         public virtual void OnDrag(PointerEventData eventData)
         {
-            transform.position = Input.mousePosition + offset;
+            transform.position = (Vector3)eventData.position + offset;
         }
 
         public virtual void OnEndDrag(PointerEventData eventData)

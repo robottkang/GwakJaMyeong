@@ -102,6 +102,9 @@ namespace Room
 
                 case "State":
                 case "End":
+                    if (message.type == "End" || message.state.phase == "GameOver")
+                        FindObjectOfType<GameManager>()?.CancelConfirmation();
+
                     ready.gameObject.SetActive(false);
                     latest = message;
                     duel.UpdateClock(message);
@@ -125,6 +128,18 @@ namespace Room
             if (duel.State != null) duel.Show(latest, false);
             else ready.Show("재접속 중", false);
             duel.Connecting(status);
+        }
+
+        public void RequestLeave()
+        {
+            if (leaving) return;
+            if (duel.State != null && duel.State.phase != "GameOver")
+            {
+                FindObjectOfType<GameManager>().ConfirmLeave(LeaveRoom);
+                return;
+            }
+
+            LeaveRoom();
         }
 
         public void LeaveRoom()

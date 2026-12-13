@@ -27,8 +27,9 @@ internal sealed class Client(string profile, string digest, WebSocket socket)
 
     public void Send(ServerMessage message)
     {
-        if (!outbound.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(message, Wire.Json)))
-            Abort();
+        // 이미 세션 만료로 닫는 중이라면 종료 프레임 전송을 중단하지 않는다.
+        if (!outbound.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(message, Wire.Json)) &&
+            outbound.Writer.TryComplete()) Abort();
     }
 
     public void Error(string text) => Send(new ServerMessage { type = "Error", message = text });

@@ -14,16 +14,27 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
     {
         lock (gate)
         {
-            if (stopping || !online.TryAdd(client.Profile, client)) return false;
-            long now = Now;
-            client.Accept(now);
-            if (membership.TryGetValue(client.Profile, out var room))
+            if (stopping || !sessions.Valid(client.Digest)) return false;
+            if (online.TryGetValue(client.Profile, out var previous))
             {
-                if (Expire(room, now)) return true;
+                if (sessions.Valid(previous.Digest)) return false;
+                CloseExpired(previous);
+            }
+
+            long now = Now;
+            online.Add(client.Profile, client);
+            client.Accept(now);
+            if (!membership.TryGetValue(client.Profile, out var room) || room.Forget(now))
+            {
+                membership.Remove(client.Profile);
+                client.Send(Rooms());
+            }
+            else if (room.Finished) client.Send(room.View(client.Profile, now));
+            else if (!Expire(room, now))
+            {
                 if (room.Members.All(online.ContainsKey)) room.Resume(now);
                 Broadcast(room, now);
             }
-            else client.Send(Rooms());
 
             return true;
         }
@@ -33,8 +44,10 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
     {
         lock (gate)
         {
-            if (!online.Remove(client.Profile) || !membership.TryGetValue(client.Profile, out var room))
-                return;
+            // 만료된 소켓의 종료 응답이 새 연결보다 늦게 도착할 수 있다.
+            if (online.GetValueOrDefault(client.Profile) != client) return;
+            online.Remove(client.Profile);
+            if (!membership.TryGetValue(client.Profile, out var room)) return;
 
             long now = Now;
             if (!room.Started) Leave(client.Profile, room, now);
@@ -46,11 +59,17 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
         }
     }
 
+    private void CloseExpired(Client client)
+    {
+        client.Finish();
+        Disconnect(client);
+    }
+
     public void Receive(Client client, ClientMessage input)
     {
         if (!sessions.Valid(client.Digest))
         {
-            client.Finish();
+            CloseExpired(client);
             return;
         }
         if (input.type == "Ping")
@@ -62,8 +81,8 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
         // 게임 상태를 바꿀 수 있는 경로는 하나로 모으고 소켓 쓰기는 각 연결의 큐에 맡긴다.
         lock (gate)
         {
-            if (stopping) return;
             string profile = client.Profile;
+            if (stopping || online.GetValueOrDefault(profile) != client) return;
             long now = Now;
             membership.TryGetValue(profile, out var room);
             try
@@ -95,12 +114,8 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
                         break;
                     case "Play" when room != null:
                         room.Play(profile, input, now);
-                        if (room.Completed)
-                        {
-                            room.Finish(db, now, "대전 종료");
-                            UpdateLobby();
-                        }
-                        Broadcast(room, now);
+                        if (room.Completed) Finish(room, now, "대전 종료");
+                        else Broadcast(room, now);
                         break;
                     case "Leave":
                         client.Send(new ServerMessage { type = "Left" });
@@ -122,14 +137,30 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
     private void Leave(string profile, MatchRoom room, long now)
     {
         membership.Remove(profile);
-        if (!room.Started) room.Remove(profile);
-        else room.Finish(db, now, "상대방이 대전을 떠났습니다.");
+        if (room.Finished)
+        {
+            if (online.TryGetValue(profile, out var client)) client.Send(Rooms());
+            return;
+        }
+        if (room.Started)
+        {
+            Finish(room, now, "상대방이 대전을 떠났습니다.");
+            return;
+        }
 
-        if (!room.Members.Any(member => membership.GetValueOrDefault(member) == room))
-            rooms.Remove(room.Name);
+        room.Remove(profile);
+        if (room.Players == 0) rooms.Remove(room.Name);
         else Broadcast(room, now);
-
         UpdateLobby();
+    }
+
+    private void Finish(MatchRoom room, long now, string reason)
+    {
+        // 방 이름은 즉시 반환하고 결과 확인과 재접속에는 기존 좌석의 경기만 사용한다.
+        room.Finish(db, now, reason);
+        rooms.Remove(room.Name);
+        Broadcast(room, now);
+        if (!stopping) UpdateLobby();
     }
 
     private void Broadcast(MatchRoom room, long now)
@@ -144,7 +175,7 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
         return new ServerMessage
         {
             type = "Rooms",
-            rooms = rooms.Values.Where(r => !r.Finished).Select(r => new RoomInfo
+            rooms = rooms.Values.Select(r => new RoomInfo
             {
                 name = r.Name,
                 players = r.Players,
@@ -163,9 +194,7 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
     private bool Expire(MatchRoom room, long now)
     {
         if (!room.Expired(now)) return false;
-        room.Finish(db, now, room.Paused ? "재접속 제한 시간 초과" : "선택 제한 시간 초과");
-        Broadcast(room, now);
-        UpdateLobby();
+        Finish(room, now, room.Paused ? "재접속 제한 시간 초과" : "선택 제한 시간 초과");
         return true;
     }
 
@@ -181,22 +210,15 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
         {
             long now = Now;
             sessions.Prune();
-            foreach (var client in online.Values)
+            foreach (var client in online.Values.ToArray())
             {
-                if (!sessions.Valid(client.Digest)) client.Finish();
+                if (!sessions.Valid(client.Digest)) CloseExpired(client);
                 else if (now - client.LastSeen >= 30_000) client.Abort();
             }
 
-            foreach (var room in rooms.Values.ToArray())
-            {
-                if (!room.Started || Expire(room, now) || !room.Forget(now)) continue;
-                foreach (var member in room.Members)
-                {
-                    if (membership.GetValueOrDefault(member) != room || online.ContainsKey(member)) continue;
-                    membership.Remove(member);
-                }
-                if (!membership.ContainsValue(room)) rooms.Remove(room.Name);
-            }
+            foreach (var room in rooms.Values.ToArray()) Expire(room, now);
+            foreach (var (member, room) in membership)
+                if (room.Forget(now) && !online.ContainsKey(member)) membership.Remove(member);
         }
     }
 
@@ -206,11 +228,8 @@ internal sealed class Lobby(GameDatabase db, CardDefinition[] cards, TimeProvide
         {
             stopping = true;
             long now = Now;
-            foreach (var room in rooms.Values.Where(r => r.Started && !r.Finished))
-            {
-                room.Finish(db, now, "서버 종료");
-                Broadcast(room, now);
-            }
+            foreach (var room in rooms.Values.Where(r => r.Started).ToArray())
+                Finish(room, now, "서버 종료");
 
             foreach (var client in online.Values) client.Finish();
         }

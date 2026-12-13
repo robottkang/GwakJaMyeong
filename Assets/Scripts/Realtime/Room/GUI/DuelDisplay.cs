@@ -28,6 +28,8 @@ namespace Room.UI
         private readonly TextMeshProUGUI[] plans = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] entries = new TextMeshProUGUI[pageSize];
         private TMP_FontAsset font;
+        private readonly Dictionary<PostureType, RectTransform> postures = new();
+        private RectTransform postureRow;
         private RectTransform panel, preview, history, controls, notice;
         private TextMeshProUGUI turn, posture, title, feedback, pageLabel, toggle, logTab, discardTab;
         private bool collapsed;
@@ -50,6 +52,7 @@ namespace Room.UI
             view.player = player;
             view.opponent = opponent;
             view.cards = cards;
+            view.CreatePostures();
             return view;
         }
 
@@ -96,10 +99,49 @@ namespace Room.UI
             ShowPage(false, 0);
         }
 
+        private void CreatePostures()
+        {
+            postureRow = Rect(transform, "Postures", 0, 0, 0, 52);
+            postureRow.anchorMin = postureRow.anchorMax = postureRow.pivot = Vector2.one * 0.5f;
+            foreach (PostureType posture in new[] { PostureType.VomTag, PostureType.Pflug, PostureType.Ochs, PostureType.Alber })
+            {
+                string name = PostureName(posture);
+                var label = Button(postureRow, name, 0, 0, 112, name, () => player.PostureCtrl.Choose(posture), 52, 23);
+                postures.Add(posture, (RectTransform)label.transform.parent);
+            }
+            postureRow.gameObject.SetActive(false);
+        }
+
+        private void ShowPostures()
+        {
+            int x = 0;
+            foreach (var pair in postures)
+            {
+                bool selectable = player.PostureCtrl.CanChoose(pair.Key);
+                pair.Value.gameObject.SetActive(selectable);
+                if (!selectable) continue;
+                pair.Value.anchoredPosition = new Vector2(x, 0);
+                x += 120;
+            }
+            postureRow.gameObject.SetActive(x > 0);
+            if (x > 0) postureRow.sizeDelta = new Vector2(x - 8, 52);
+        }
+
+        public RectTransform DeploymentButton(string text, UnityAction action, Color color)
+        {
+            var label = Button(transform, text, 0, 0, 112, text, action, 52, 23);
+            RectTransform rect = (RectTransform)label.transform.parent;
+            rect.pivot = Vector2.one * 0.5f;
+            rect.GetComponent<UGUI.Image>().color = color;
+            label.color = Color.white;
+            return rect;
+        }
+
         public void Show(DuelSnapshot snapshot)
         {
             if (snapshot.phase == "GameOver") collapsed = false;
             state = snapshot;
+            ShowPostures();
             logs.Clear();
             foreach (string line in state.log)
                 logs.Add(line.Replace(state.seat + "P", "나").Replace((3 - state.seat) + "P", "상대"));
@@ -107,7 +149,7 @@ namespace Room.UI
             discards.Clear();
             foreach (string code in snapshot.opponent.discards)
                 if (!string.IsNullOrEmpty(code) && cards.TryGetValue(code, out CardData data))
-                    discards.Add(data.name);
+                    discards.Add(data.DisplayName);
             ShowPage(showingDiscards, 0);
             nextRefresh = 0;
         }
@@ -156,6 +198,8 @@ namespace Room.UI
         {
             bool planning = phase == "StrategyPlan";
             title.text = planning ? "예상 자세   공개 및 공격 성공 기준" : "내 구상 카드   적용 중인 효과";
+            if (planning && player.CanPlan && player.GetCard(0) == null && player.GetCard(1) == null && player.GetCard(2) == null)
+                title.text = "손패 클릭으로 순서대로 배치 • 드래그로 칸 선택";
             PostureType current = player.PostureCtrl.CurrentPosture;
             PostureType start = current;
             CardData previous = null;
@@ -192,14 +236,14 @@ namespace Room.UI
 
         private string DescribePath(CardData data, CardData previous, StrategyPreview path, PostureType start, PostureType current)
         {
-            string name = data.name;
+            string name = data.DisplayName;
             if (!path.CanOpen)
                 return $"{name}   <color=#FFAA95>공개 불가 • {PostureName(data.RequiredPosture)} 필요</color>\n꺾기 → {PostureName(path.Ending)}";
 
             if (data.ThisCardCode == CardData.CardCode.Dupliaren)
             {
                 if (path.CopyPostures == PostureType.None) name += "   복사 불가";
-                else name += path.CopyPostures == start ? $"   {previous.name} 복사" : $"   {PostureName(path.CopyPostures)}에서 복사";
+                else name += path.CopyPostures == start ? $"   {previous.DisplayName} 복사" : $"   {PostureName(path.CopyPostures)}에서 복사";
             }
             else
             {
@@ -213,7 +257,7 @@ namespace Room.UI
         private string DescribeDeployment(PlanCard card, PostureType posture, bool active)
         {
             if (card == null) return string.Empty;
-            string name = card.CurrentDeployment == CardDeployment.Placed && card.CardData != null ? card.CardData.name : CardName(card);
+            string name = CardName(card);
             string effects = string.Empty;
             if (card.Disabled) effects += " <color=#FFAA95>⊗ 비활성</color>";
             if (card.Invalidated) effects += " <color=#FFAA95>⊗ 무효</color>";
@@ -249,7 +293,7 @@ namespace Room.UI
             if (card.CardData == null) return "비공개 카드";
             if (card.CurrentDeployment == CardDeployment.Turned && card.CardData.ThisCardCode != CardData.CardCode.OchsAttack)
                 return "꺾은 카드";
-            return card.CardData.name;
+            return card.CardData.DisplayName;
         }
 
         private void ShowPage(bool showDiscards, int index)
@@ -300,7 +344,7 @@ namespace Room.UI
             RectTransform rect = Rect(parent, name, x, y, w, h);
             UGUI.Image image = rect.gameObject.AddComponent<UGUI.Image>();
             image.color = color;
-            image.raycastTarget = false;
+            image.raycastTarget = true;
             return rect;
         }
 
@@ -318,14 +362,15 @@ namespace Room.UI
             return label;
         }
 
-        private TextMeshProUGUI Button(Transform parent, string name, int x, int y, int w, string text, UnityAction action)
+        private TextMeshProUGUI Button(Transform parent, string name, int x, int y, int w, string text, UnityAction action,
+            int height = 36, int size = 17)
         {
-            RectTransform rect = Panel(parent, name, x, y, w, 36, surface);
+            RectTransform rect = Panel(parent, name, x, y, w, height, surface);
             UGUI.Button button = rect.gameObject.AddComponent<UGUI.Button>();
             button.targetGraphic = rect.GetComponent<UGUI.Image>();
             button.targetGraphic.raycastTarget = true;
             button.onClick.AddListener(action);
-            TextMeshProUGUI label = Label(rect, 0, 0, w, 36, 17, accent);
+            TextMeshProUGUI label = Label(rect, 0, 0, w, height, size, accent);
             label.text = text;
             label.alignment = TextAlignmentOptions.Center;
             return label;

@@ -12,7 +12,8 @@ namespace Card
         private SpriteRenderer cardSprite, backgroundSprite;
         private StrategyPlan slot;
         private bool onTop;
-        private bool dragging;
+        private bool pressed, dragging;
+        private Vector2 pressPosition;
         private bool CanDrag => OwnerFieldCtrl is PlayerController player && player.CanPlan;
 
         public FieldController OwnerFieldCtrl { get; private set; }
@@ -43,7 +44,7 @@ namespace Card
 
         private void OnDisable()
         {
-            dragging = false;
+            pressed = dragging = false;
             transform.DOKill();
         }
 
@@ -79,30 +80,51 @@ namespace Card
 
         private void OnMouseDown()
         {
-            dragging = CanDrag && UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() != true;
+            if (UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject() != true)
+                BeginDrag(Input.mousePosition);
         }
 
-        private void OnMouseDrag()
+        private void BeginDrag(Vector2 position)
         {
-            if (dragging && CanDrag && Physics.Raycast(Camera.main.ScreenPointToRay(Input.mousePosition),
+            pressed = CanDrag;
+            pressPosition = position;
+        }
+
+        private void OnMouseDrag() => Drag(Input.mousePosition);
+
+        private void Drag(Vector2 position)
+        {
+            if (!pressed || !CanDrag) return;
+            int threshold = UnityEngine.EventSystems.EventSystem.current?.pixelDragThreshold ?? 5;
+            if (!dragging && Vector2.Distance(pressPosition, position) < Mathf.Max(1, threshold)) return;
+
+            dragging = true;
+            if (Physics.Raycast(Camera.main.ScreenPointToRay(position),
                 out RaycastHit hit, Mathf.Infinity, LayerMask.GetMask("Board")))
                 transform.position = hit.point + Vector3.up;
         }
 
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) CancelDrag();
+        }
+
         public void CancelDrag()
         {
+            pressed = false;
             if (!dragging) return;
             dragging = false;
             Rest();
         }
 
-        private void OnMouseUp()
+        private void OnMouseUp() => Drop(Input.mousePosition);
+
+        private void Drop(Vector2 position)
         {
-            if (!dragging) return;
-            dragging = false;
-            Rest();
-            if (!CanDrag) return;
-            ((PlayerController)OwnerFieldCtrl).Move(slot, StrategyPlan.UnderPointer(Input.mousePosition));
+            bool moved = dragging;
+            CancelDrag();
+            if (!moved || !CanDrag) return;
+            ((PlayerController)OwnerFieldCtrl).Move(slot, StrategyPlan.UnderPointer(position));
         }
     }
 

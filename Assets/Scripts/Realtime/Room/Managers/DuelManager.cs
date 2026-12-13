@@ -42,7 +42,7 @@ namespace Room
             hand.Initialize(player, cards);
             player.Initialize(cardPool, cards);
             opponent.Initialize(cardPool, cards);
-            player.Bind();
+            player.Bind(display);
             player.Selected += submit;
             confirm.Initialize(player);
             lead.Show(false, false);
@@ -62,7 +62,6 @@ namespace Room
             confirm.Show(player.CanPlan);
             display.Show(State);
 
-
             if (!end) return;
 
             finished = true;
@@ -73,6 +72,7 @@ namespace Room
 
         public void UpdateClock(ServerMessage message)
         {
+            if (finished) return;
             if (message.seconds > 0 && message.type != "End") uiTimer.StartTimer(message.seconds);
             else uiTimer.StopTimer();
 
@@ -81,11 +81,15 @@ namespace Room
 
         public void Connecting(string message)
         {
+            if (finished) return;
             uiTimer.StopTimer();
             display.Status(message);
         }
 
-        public void Feedback(string text) => display.Feedback(text);
+        public void Feedback(string text)
+        {
+            if (!finished) display.Feedback(text);
+        }
 
         private void OnDestroy()
         {

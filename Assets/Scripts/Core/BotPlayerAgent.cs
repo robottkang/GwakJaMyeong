@@ -49,10 +49,17 @@ namespace Swordcraft
         {
             if (!state.canOpen) return false;
             if (!state.canTurn) return true;
-            if (difficulty == 0) return random.Next(2) == 0;
 
             string code = state.self.originals[state.slot];
             CardDefinition card = catalog[code];
+            if (difficulty == 0) return card.attack != 0 || random.Next(2) == 0;
+            if (difficulty == 2 && state.first != state.seat)
+            {
+                int open = ForecastReply(catalog, state, 0);
+                int options = DeckValidator.AvailablePostures(state.self.posture, VomTag | Pflug | Ochs | Alber);
+                BestTurns(state, options, out int turn);
+                if (open != turn) return open > turn;
+            }
             if (code == "Dupliaren")
             {
                 if (state.slot == 0) return false;
@@ -75,14 +82,36 @@ namespace Swordcraft
             return true;
         }
 
+        // 승리, 생존, 패배 순으로 우선해 고른 뒤 동률인 자세만 기존 평가에 넘긴다.
+        private int BestTurns(DuelSnapshot state, int options, out int high)
+        {
+            high = int.MinValue;
+            int best = 0;
+            for (int posture = VomTag; posture <= Alber; posture <<= 1)
+            {
+                if ((posture & options) == 0) continue;
+                int outcome = ForecastReply(catalog, state, posture);
+                if (outcome < high) continue;
+                if (outcome > high) best = 0;
+                high = outcome;
+                best |= posture;
+            }
+            return best;
+        }
+
         private int SelectPosture(DuelSnapshot state)
         {
+            int options = state.postures;
+            if (difficulty == 2 && state.first != state.seat && state.reason == "Turn")
+                options = BestTurns(state, options, out _);
+
             int best = 0;
             double high = double.MinValue;
             for (int posture = VomTag; posture <= Alber; posture <<= 1)
             {
-                if ((posture & state.postures) == 0) continue;
+                if ((posture & options) == 0) continue;
                 double score = random.NextDouble();
+                if (difficulty == 0 && state.reason == "Turn" && posture == Ochs) score += 0.35;
                 if (difficulty > 0)
                 {
                     if (state.reason == "Turn" && posture == Ochs) score += 9;
@@ -114,10 +143,19 @@ namespace Swordcraft
             if (difficulty == 0)
             {
                 List<int> indices = Enumerable.Range(0, state.hand.Length).ToList();
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < indices.Count - 1; i++)
                 {
                     int index = random.Next(i, indices.Count);
                     (indices[i], indices[index]) = (indices[index], indices[i]);
+                }
+
+                // 쉬움은 연계를 계산하지 않고 지금 공개 가능한 공격 한 장을 앞에 둔다.
+                for (int i = 0; i < indices.Count; i++)
+                {
+                    CardDefinition card = catalog[state.hand[indices[i]]];
+                    if (card.attack == 0 || !DeckValidator.CanOpen(card, state.self.posture)) continue;
+                    (indices[0], indices[i]) = (indices[i], indices[0]);
+                    break;
                 }
                 return indices.Take(3).ToArray();
             }

@@ -56,9 +56,11 @@ internal static class Program
     }
 
     private static DuelEngine Start(string lead, string response, int a = VomTag, int b = VomTag,
-        string leadNext = "Haeng", string responseNext = "Krumphau", string third = "Boudun")
+        string leadNext = "Haeng", string responseNext = "Krumphau", string third = "Boudun",
+        CardDefinition[] definitions = null)
     {
-        DuelEngine game = new(cards, Deck(lead, leadNext, third), Deck(response, responseNext, "Haeng"), new OrderedDraw());
+        DuelEngine game = new(definitions ?? cards, Deck(lead, leadNext, third),
+            Deck(response, responseNext, "Haeng"), new OrderedDraw());
         Play(game, 1, "Posture", a);
         Play(game, 2, "Posture", b);
         Play(game, 1, "Plan");
@@ -193,6 +195,31 @@ internal static class Program
             game = Start("Velpuren", "Shulschel");
             BothOpen(game);
             Check(game.View(1).slot == 1 && game.View(1).self.posture == VomTag);
+        });
+
+        Run("Turn restrictions never apply retroactively or twice through a copy", () =>
+        {
+            foreach (string reply in new[] { "Velpuren", "Dupliaren" })
+            {
+                DuelEngine game = Start("Jonhau", reply);
+                Play(game, 1, "Turn");
+                Play(game, 1, "Posture", Ochs);
+                Play(game, 2);
+                DuelSnapshot state = game.View(1);
+                Check(state.opponent.hp == 8 && !state.self.cannotTurn[0]);
+                Check(!state.log.Any(line => line.Contains("꺾기 금지")));
+
+                game = Start("Johnhoot", reply);
+                BothOpen(game);
+                Check(!game.View(2).opponent.cannotTurn[0]);
+            }
+
+            DuelEngine copy = Start("Velpuren", "Krumphau", leadNext: "Dupliaren");
+            BothOpen(copy);
+            Play(copy, 1, "Posture", VomTag);
+            Play(copy, 1);
+            Check(!copy.View(2).canTurn && copy.View(2).opponent.plans[1] == "Velpuren");
+            Check(copy.View(2).log.Count(line => line.Contains("꺾기 금지")) == 2);
         });
 
         Run("Boudun undoes turned Ochs and copies chosen posture", () =>
@@ -443,6 +470,57 @@ internal static class Program
                 Check(game.TryApply(state.seat, bot.Choose(state)));
             }
             Check(game.View(1).winner != 0);
+        });
+
+        Run("Hard bot survives a lethal turned Ochs using Pflug", () =>
+        {
+            CardDefinition[] definitions = Load();
+            definitions.Single(card => card.code == "Jonhau").damage = 8;
+            DuelEngine game = Start("Jonhau", "Johnhoot", VomTag, Ochs,
+                "Jonhau", "Jonhau", definitions: definitions);
+            BothOpen(game);
+            Play(game, 1, "Posture", Ochs);
+            DuelSnapshot state = game.View(2);
+            Check(state.reason == "Turn" && state.self.hp == 2);
+            Check(state.opponent.originals[1] == "" && state.opponent.plans[1] == "OchsAttack");
+            BotPlayerAgent bot = new(definitions, 2, 3);
+            DuelCommand reply = bot.Choose(state);
+            Check(reply.posture == Pflug && game.TryApply(2, reply));
+            Check(game.View(2).self.hp == 1 && game.View(2).winner == 0);
+        });
+
+        Run("Hard bot chooses an immediate win over opening Shulschel", () =>
+        {
+            CardDefinition[] definitions = Load();
+            definitions.Single(card => card.code == "Jonhau").damage = 9;
+            DuelEngine game = Start("Johnhoot", "Jonhau", leadNext: "Johnhoot",
+                responseNext: "Shulschel", definitions: definitions);
+            BothOpen(game);
+            Play(game, 1);
+            DuelSnapshot state = game.View(2);
+            Check(state.opponent.hp == 1 && state.canOpen && state.canTurn);
+            BotPlayerAgent bot = new(definitions, 2, 6);
+            string before = JsonSerializer.Serialize(state, json);
+            DuelCommand reply = bot.Choose(state);
+            Check(before == JsonSerializer.Serialize(state, json));
+            Check(reply.type == "Turn" && game.TryApply(2, reply));
+            reply = bot.Choose(game.View(2));
+            Check(reply.posture == Ochs && game.TryApply(2, reply));
+            Check(game.View(2).winner == 2);
+        });
+
+        Run("Easy bot uses a legal attack before random follow-ups", () =>
+        {
+            string[] deck = Deck("Johnhoot", "Haeng", "Jonhau");
+            DuelEngine game = new(cards, deck, deck, new OrderedDraw());
+            Play(game, 1, "Posture", VomTag);
+            Play(game, 2, "Posture", VomTag);
+            DuelSnapshot state = game.View(1);
+            BotPlayerAgent bot = new(cards, 0, 77);
+            DuelCommand plan = bot.Choose(state);
+            Check(state.hand[plan.cards[0]] == "Jonhau" && game.TryApply(1, plan));
+            Play(game, 2, "Plan");
+            Check(bot.Choose(game.View(1)).type == "Open");
         });
 
         Run("Seeded three-level bot tournament, score lock and instance isolation", TestTournament);

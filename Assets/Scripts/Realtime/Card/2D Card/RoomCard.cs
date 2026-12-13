@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 
 namespace Card
 {
-    public class RoomCard : DraggableCard
+    public class RoomCard : DraggableCard, IPointerClickHandler
     {
         private PlayerController player;
         private int index;
@@ -19,14 +19,27 @@ namespace Card
             CardData = data;
         }
 
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left && !eventData.dragging)
+                player.PlaceNext(index);
+        }
+
         public override void OnBeginDrag(PointerEventData eventData)
         {
-            if (player.CanPlan) base.OnBeginDrag(eventData);
+            if (!player.CanPlan || eventData.button != PointerEventData.InputButton.Left) return;
+            eventData.eligibleForClick = false;
+            base.OnBeginDrag(eventData);
         }
 
         public override void OnDrag(PointerEventData eventData)
         {
-            if (player.CanPlan) base.OnDrag(eventData);
+            if (player.CanPlan && !image.raycastTarget && eventData.button == PointerEventData.InputButton.Left) base.OnDrag(eventData);
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && hand != null && !image.raycastTarget) CancelDrag();
         }
 
         public void CancelDrag()
@@ -37,7 +50,7 @@ namespace Card
 
         public override void OnEndDrag(PointerEventData eventData)
         {
-            if (!isActiveAndEnabled || image.raycastTarget) return;
+            if (!isActiveAndEnabled || image.raycastTarget || eventData.button != PointerEventData.InputButton.Left) return;
             base.OnEndDrag(eventData);
             if (player.Place(index, StrategyPlan.UnderPointer(eventData.position))) return;
             transform.SetParent(hand, false);

@@ -21,7 +21,8 @@ namespace UI
             CardData cardData = null;
 
             if (dataGameObject.TryGetComponent(out PlanCard planCard) &&
-                (planCard.CurrentDeployment == CardDeployment.Opened || planCard.OwnerFieldCtrl is Room.PlayerController))
+                (planCard.CurrentDeployment == CardDeployment.Opened || planCard.OwnerFieldCtrl is Room.PlayerController ||
+                planCard.CurrentDeployment == CardDeployment.Turned && planCard.CardData?.ThisCardCode == CardData.CardCode.OchsAttack))
             {
                 cardData = planCard.CardData;
             }
